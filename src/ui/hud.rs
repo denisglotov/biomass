@@ -167,10 +167,6 @@ pub struct Hud {
 
 impl Hud {
     pub async fn new() -> Self {
-        #[cfg(target_arch = "wasm32")]
-        let font = load_ttf_font("assets/fonts/Symbola-Subset.ttf").await.ok();
-
-        #[cfg(not(target_arch = "wasm32"))]
         let font = {
             let font_bytes = include_bytes!("../../assets/fonts/Symbola-Subset.ttf");
             load_ttf_font_from_bytes(font_bytes).ok()
@@ -519,10 +515,7 @@ impl Hud {
         clear_background(Color::from_rgba(15, 23, 42, 255));
 
         // 2. Draw Header
-        let header_sound = self.draw_header(state, screen_w, header_h, scale);
-        if header_sound.is_some() {
-            sound_trigger = header_sound;
-        }
+        self.draw_header(state, screen_w, header_h, scale);
 
         // 3. Draw Stats Bar
         let stats_y = header_h;
@@ -560,14 +553,7 @@ impl Hud {
         sound_trigger
     }
 
-    fn draw_header(
-        &self,
-        state: &GameState,
-        screen_w: f32,
-        header_h: f32,
-        scale: f32,
-    ) -> Option<SoundTrigger> {
-        let sound = None;
+    fn draw_header(&self, state: &GameState, screen_w: f32, header_h: f32, scale: f32) {
         // Dark Obsidian Header Bar
         draw_rectangle(
             0.0,
@@ -613,8 +599,6 @@ impl Hud {
                 Color::from_rgba(226, 232, 240, 255),
             );
         }
-
-        sound
     }
 
     fn draw_stats_bar(&self, state: &GameState, screen_w: f32, y: f32, h: f32, scale: f32) {

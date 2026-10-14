@@ -13,7 +13,10 @@ fn get_save_file_paths() -> Vec<std::path::PathBuf> {
         ));
     }
 
-    if let Ok(home) = std::env::var("HOME") {
+    let home = std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .or_else(|_| std::env::var("APPDATA"));
+    if let Ok(home) = home {
         let home_path = std::path::PathBuf::from(home);
         paths.push(home_path.join(".biomass_save.txt"));
     }

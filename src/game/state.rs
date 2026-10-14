@@ -149,26 +149,14 @@ impl GameState {
         self.anim_timer = 0.0;
 
         if self.expansion_steps.is_empty() {
-            // Immediately apply expansion if no steps
-            self.apply_all_expansion();
             self.start_isolation_phase();
         } else {
             self.phase = GamePhase::BiomassExpansion;
-            self.current_anim_step = 0;
-            self.anim_timer = 0.0;
             for event in &self.expansion_steps[0] {
                 self.grid
                     .set_cell(event.to.0, event.to.1, CellType::Biomass);
                 self.newly_cloned_this_step.push(*event);
             }
-        }
-    }
-
-    fn apply_all_expansion(&mut self) {
-        for event in self.expansion_steps.iter().flatten() {
-            self.grid
-                .set_cell(event.to.0, event.to.1, CellType::Biomass);
-            self.newly_cloned_this_step.push(*event);
         }
     }
 
@@ -218,6 +206,7 @@ impl GameState {
 
                 if biomass_count == 0 {
                     self.phase = GamePhase::Victory;
+                    save_last_level_reached(self.current_level_idx + 1);
                     let (three_star, two_star) = self.level.star_thresholds;
                     self.star_rating = if self.turn_number <= three_star {
                         3

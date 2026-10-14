@@ -1,6 +1,6 @@
 use macroquad::prelude::Color;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub struct Particle {
     pub x: f32,
     pub y: f32,
@@ -12,7 +12,7 @@ pub struct Particle {
     pub max_life: f32,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub struct Shockwave {
     pub cx: f32,
     pub cy: f32,
@@ -22,7 +22,7 @@ pub struct Shockwave {
     pub alpha: f32,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub struct SplashBead {
     pub x: f32,
     pub y: f32,
@@ -57,7 +57,7 @@ pub struct CloneFxParams {
     pub cell_size: f32,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub struct WetDropletJump {
     pub from_r: usize,
     pub from_c: usize,
@@ -74,7 +74,7 @@ pub struct WetDropletJump {
     pub has_splashed: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub struct Confetti {
     pub x: f32,
     pub y: f32,
