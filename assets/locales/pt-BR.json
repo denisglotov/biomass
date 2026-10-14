@@ -1,0 +1,41 @@
+{
+  "locale": "pt-BR",
+  "language_name": "Português",
+  "header": {
+    "title": "☣ BIOMASSA",
+    "subtitle": "PROTOCOLO TÁTICO DE CONTENÇÃO BIOLÓGICA"
+  },
+  "stats": {
+    "turn": "⌛ TURNO",
+    "walls": "🛡 MUROS",
+    "biomass": "☣ BIOMASSA",
+    "max": "⚠ MÁX"
+  },
+  "levels": [
+    "Nível 1: Contenção básica",
+    "Nível 2: Esporos gêmeos",
+    "Nível 3: Defesa de pilares",
+    "Nível 4: Setores divididos",
+    "Nível 5: Mutação rápida",
+    "Nível 6: Fortaleza rochosa central",
+    "Nível 7: Cerco nos corredores",
+    "Nível 8: Surto zero",
+    "Nível 9: Perigo no biolaboratório",
+    "Nível 10: Fusão do biorreator"
+  ],
+  "modal": {
+    "containment_complete": "CONTENÇÃO CONCLUÍDA",
+    "congratulations": "PARABÉNS!",
+    "all_sectors_contained": "★ TODOS OS SETORES CONTIDOS ★",
+    "containment_breached": "☣ CONTENÇÃO VIOLADA",
+    "sector_cleared_template": "Setor liberado em {turns} turnos!",
+    "facility_secured_template": "Instalação protegida! Último setor liberado em {turns} turnos.",
+    "all_threats_neutralized": "Todas as bioameaças foram neutralizadas. Excelente contenção!",
+    "defeat_reason": "Capacidade de biomassa excedida ou não restam movimentos.",
+    "retry_level": "↺ Tentar novamente",
+    "replay_level": "↺ Jogar novamente",
+    "next_level": "▶ Próximo nível",
+    "skip_level": "⏭ Pular nível",
+    "start_from_first": "⏮ Recomeçar"
+  }
+}

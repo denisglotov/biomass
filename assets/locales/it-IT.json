@@ -1,0 +1,41 @@
+{
+  "locale": "it-IT",
+  "language_name": "Italiano",
+  "header": {
+    "title": "☣ BIOMASSA",
+    "subtitle": "PROTOCOLLO TATTICO DI CONTENIMENTO BIOLOGICO"
+  },
+  "stats": {
+    "turn": "⌛ TURNO",
+    "walls": "🛡 MURI",
+    "biomass": "☣ BIOMASSA",
+    "max": "⚠ MAX"
+  },
+  "levels": [
+    "Livello 1: Basi del contenimento",
+    "Livello 2: Spore gemelle",
+    "Livello 3: Difesa dei pilastri",
+    "Livello 4: Settori divisi",
+    "Livello 5: Mutazione rapida",
+    "Livello 6: Fortezza centrale di roccia",
+    "Livello 7: Assedio nei corridoi",
+    "Livello 8: Focolaio zero",
+    "Livello 9: Pericolo nel biolaboratorio",
+    "Livello 10: Fusione del bioreattore"
+  ],
+  "modal": {
+    "containment_complete": "CONTENIMENTO COMPLETATO",
+    "congratulations": "CONGRATULAZIONI!",
+    "all_sectors_contained": "★ TUTTI I SETTORI CONTENUTI ★",
+    "containment_breached": "☣ CONTENIMENTO VIOLATO",
+    "sector_cleared_template": "Settore ripulito in {turns} turni!",
+    "facility_secured_template": "Struttura messa in sicurezza! Ultimo settore ripulito in {turns} turni.",
+    "all_threats_neutralized": "Tutte le bio-minacce sono state neutralizzate. Ottimo contenimento!",
+    "defeat_reason": "Capacità di biomassa superata o nessun movimento rimasto.",
+    "retry_level": "↺ Riprova",
+    "replay_level": "↺ Rigioca",
+    "next_level": "▶ Prossimo livello",
+    "skip_level": "⏭ Salta livello",
+    "start_from_first": "⏮ Ricomincia"
+  }
+}

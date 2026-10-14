@@ -204,6 +204,8 @@ Biomass supports full localization with standard BCP-47 region tag resolution:
 - **Spanish**: `es-ES`
 - **German**: `de-DE`
 - **French**: `fr-FR`
+- **Italian**: `it-IT`
+- **Portuguese**: `pt-BR`
 - **Japanese**: `ja-JP`
 - **Chinese (Simplified)**: `zh-CN`
 - **Korean**: `ko-KR`
@@ -221,6 +223,7 @@ Biomass supports full localization with standard BCP-47 region tag resolution:
 - **Audio Assets**: Sound effect bases courtesy of [Kenney.nl](https://kenney.nl) (*UI Audio* & *Digital Audio* packs),
   licensed under [Creative Commons CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/), layered with
   custom DSP synthesized audio.
-- **Fonts & Typography**: Uses [`Symbola-Subset.ttf`](assets/fonts/Symbola-Subset.ttf) supporting Latin-1, Extended
-  Latin (Spanish, German, French), Cyrillic (Russian), CJK (Japanese, Simplified Chinese, Korean), and the game's
-  specific UI glyphs (`☣`, `⌛`, `🛡`, `⚠`, `⭐`, `☆`, `↺`, `▶`, `⏭`, `⏮`).
+- **Fonts & Typography**: Uses [`Symbola-Subset.ttf`](assets/fonts/Symbola-Subset.ttf) supporting
+  Latin-1, Extended Latin (Spanish, German, French, Italian, Portuguese), Cyrillic (Russian),
+  CJK (Japanese, Simplified Chinese, Korean), and the game's specific UI glyphs (`☣`, `⌛`, `🛡`,
+  `⚠`, `⭐`, `☆`, `↺`, `▶`, `⏭`, `⏮`).

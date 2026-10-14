@@ -66,6 +66,8 @@ fn load_all_locales() -> Vec<LocaleStrings> {
         include_str!("../../assets/locales/ja-JP.json"),
         include_str!("../../assets/locales/zh-CN.json"),
         include_str!("../../assets/locales/ko-KR.json"),
+        include_str!("../../assets/locales/it-IT.json"),
+        include_str!("../../assets/locales/pt-BR.json"),
     ];
 
     LOCALES_JSON
@@ -132,6 +134,8 @@ pub fn detect_locale_tag() -> String {
         5 => "ja-JP".to_string(),
         6 => "zh-CN".to_string(),
         7 => "ko-KR".to_string(),
+        8 => "it-IT".to_string(),
+        9 => "pt-BR".to_string(),
         _ => "en-US".to_string(),
     }
 }
@@ -355,7 +359,7 @@ mod tests {
     #[test]
     fn test_all_locales_load_and_have_10_levels() {
         let locales = get_locales_list();
-        assert_eq!(locales.len(), 8);
+        assert_eq!(locales.len(), 10);
 
         for loc in locales {
             assert!(!loc.locale.is_empty());
@@ -447,12 +451,22 @@ mod tests {
         assert_eq!(resolve_locale("ko").locale, "ko-KR");
         assert_eq!(resolve_locale("kr").locale, "ko-KR");
 
+        assert_eq!(resolve_locale("it-IT").locale, "it-IT");
+        assert_eq!(resolve_locale("it_IT").locale, "it-IT");
+        assert_eq!(resolve_locale("it").locale, "it-IT");
+
+        assert_eq!(resolve_locale("pt-BR").locale, "pt-BR");
+        assert_eq!(resolve_locale("pt_BR").locale, "pt-BR");
+        assert_eq!(resolve_locale("pt-PT").locale, "pt-BR");
+        assert_eq!(resolve_locale("pt_PT").locale, "pt-BR");
+        assert_eq!(resolve_locale("pt").locale, "pt-BR");
+
         assert_eq!(resolve_locale("en-US").locale, "en-US");
         assert_eq!(resolve_locale("en_GB").locale, "en-US");
         assert_eq!(resolve_locale("en").locale, "en-US");
 
         // Unknown locale falls back to en-US
-        assert_eq!(resolve_locale("it-IT").locale, "en-US");
+        assert_eq!(resolve_locale("nl-NL").locale, "en-US");
         assert_eq!(resolve_locale("unknown").locale, "en-US");
     }
 
