@@ -18,7 +18,11 @@ build-wasm:
 
 install-wasm: build-wasm
     cp target/wasm32-unknown-unknown/release/biomass.wasm web/biomass.wasm
-    @test -L web/assets || ln -s ../assets web/assets
+    @test -e web/assets || ln -s ../assets web/assets
+
+# Package the whole web/ directory (wasm binary + assets) into biomass.zip
+zip-wasm: install-wasm
+    zip -r biomass.zip web
 
 # Build android image
 build-android:
@@ -53,7 +57,7 @@ test:
     cargo test
 
 # Serve the WASM game locally on port 8080
-serve: build-wasm
+serve: install-wasm
     python3 -m http.server 8080 -d web
 
 # Run complete CI test suite (formatting, clippy, tests, WASM build)

@@ -5,6 +5,7 @@
 
 # WebAssembly build outputs
 biomass.wasm
+biomass.zip
 
 # Virtual environments & IDEs
 .venv/
