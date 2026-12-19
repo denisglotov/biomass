@@ -10,6 +10,20 @@ pub struct Particle {
     pub color: Color,
     pub life: f32,
     pub max_life: f32,
+    pub sparkle: bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Snowflake {
+    pub x: f32,
+    pub y: f32,
+    pub speed_y: f32,
+    pub sway_amp: f32,
+    pub sway_freq: f32,
+    pub sway_phase: f32,
+    pub radius: f32,
+    pub alpha: f32,
+    pub is_gold: bool,
 }
 
 #[derive(Debug, Clone, Copy)]

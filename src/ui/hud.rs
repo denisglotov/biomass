@@ -3,17 +3,45 @@ use crate::game::state::{GamePhase, GameState, SoundTrigger};
 use macroquad::prelude::*;
 
 use super::fx::{
-    CloneFxParams, Confetti, Particle, Shockwave, SplashBead, WetDropletJump, WetSplash,
+    CloneFxParams, Confetti, Particle, Shockwave, Snowflake, SplashBead, WetDropletJump, WetSplash,
 };
 
+// Festive New Year palette (Midnight Navy + Champagne Gold + Frost/Silver)
+const MIDNIGHT_BG: Color = Color::from_rgba(11, 17, 36, 255);
+const MIDNIGHT_PANEL: Color = Color::from_rgba(20, 29, 56, 255);
+const MIDNIGHT_PANEL_DARK: Color = Color::from_rgba(14, 21, 44, 255);
+const MIDNIGHT_DIVIDER: Color = Color::from_rgba(72, 86, 128, 255);
+const CHAMPAGNE_GOLD: Color = Color::from_rgba(255, 212, 102, 255);
+const CHAMPAGNE_SOFT: Color = Color::from_rgba(255, 232, 168, 220);
+const FROST_WHITE: Color = Color::from_rgba(235, 245, 255, 255);
+const FROST_LINE: Color = Color::from_rgba(148, 197, 235, 130);
+const ICE_CYAN: Color = Color::from_rgba(125, 232, 255, 255);
+const FESTIVE_EMERALD: Color = Color::from_rgba(16, 224, 132, 255);
+const FESTIVE_RUBY: Color = Color::from_rgba(255, 77, 109, 255);
+const SNOW_TARGET_COUNT: usize = 56;
+
 const CONFETTI_COLORS: [Color; 7] = [
-    Color::from_rgba(255, 215, 0, 255),   // Radiant Gold
-    Color::from_rgba(0, 230, 118, 255),   // Emerald Green
-    Color::from_rgba(0, 229, 255, 255),   // Neon Cyan
-    Color::from_rgba(255, 64, 129, 255),  // Hot Pink
-    Color::from_rgba(255, 145, 0, 255),   // Electric Orange
-    Color::from_rgba(213, 0, 249, 255),   // Bright Violet
-    Color::from_rgba(255, 255, 255, 255), // Pure White
+    Color::from_rgba(255, 212, 102, 255), // Champagne Gold
+    Color::from_rgba(255, 184, 48, 255),  // Radiant Gold
+    Color::from_rgba(226, 232, 240, 255), // Metallic Silver
+    Color::from_rgba(125, 232, 255, 255), // Ice Blue
+    Color::from_rgba(255, 77, 109, 255),  // Ruby Red
+    Color::from_rgba(16, 224, 132, 255),  // Pine Emerald
+    Color::from_rgba(255, 255, 255, 255), // Snow White
+];
+
+const FAIRY_LIGHT_COLORS: [Color; 4] = [
+    Color::from_rgba(255, 212, 102, 255), // Warm Gold
+    Color::from_rgba(255, 77, 109, 255),  // Ruby
+    Color::from_rgba(16, 224, 132, 255),  // Emerald
+    Color::from_rgba(125, 232, 255, 255), // Ice Blue
+];
+
+const FIREWORK_COLORS: [Color; 4] = [
+    Color::from_rgba(255, 215, 100, 255), // Champagne Gold
+    Color::from_rgba(255, 245, 220, 255), // Warm Silver-White
+    Color::from_rgba(255, 77, 109, 255),  // Ruby
+    Color::from_rgba(125, 232, 255, 255), // Ice Blue
 ];
 
 const SPLASH_COLORS: [Color; 5] = [
@@ -24,11 +52,67 @@ const SPLASH_COLORS: [Color; 5] = [
     Color::from_rgba(255, 255, 255, 255),
 ];
 
+fn draw_sparkle(cx: f32, cy: f32, radius: f32, color: Color) {
+    let inner = radius * 0.24;
+    let thickness = (radius * 0.18).max(1.0);
+    // Horizontal and vertical rays
+    draw_line(cx - radius, cy, cx + radius, cy, thickness, color);
+    draw_line(cx, cy - radius, cx, cy + radius, thickness, color);
+    // Soft diamond core
+    let top = vec2(cx, cy - inner * 1.4);
+    let right = vec2(cx + inner * 1.4, cy);
+    let bottom = vec2(cx, cy + inner * 1.4);
+    let left = vec2(cx - inner * 1.4, cy);
+    draw_triangle(top, right, bottom, color);
+    draw_triangle(top, bottom, left, color);
+}
+
+fn draw_flanking_sparkles(left_x: f32, right_x: f32, y: f32, scale: f32, tw: f32, color: Color) {
+    draw_sparkle(left_x, y, (5.0 + 3.0 * tw) * scale, color);
+    draw_sparkle(right_x, y, (5.0 + 3.0 * (1.0 - tw)) * scale, color);
+}
+
+fn draw_fairy_light_strip(x1: f32, y1: f32, x2: f32, y2: f32, count: usize, t: f32, scale: f32) {
+    if count < 2 {
+        return;
+    }
+    for i in 0..count {
+        let u = i as f32 / (count - 1) as f32;
+        let x = x1 + (x2 - x1) * u;
+        let y = y1 + (y2 - y1) * u;
+        let base = FAIRY_LIGHT_COLORS[i % FAIRY_LIGHT_COLORS.len()];
+        let twinkle = ((t * 2.8 + i as f32 * 1.37).sin() * 0.5 + 0.5).powf(1.4);
+        let bulb_r = (2.1 + 0.8 * twinkle) * scale;
+
+        // Soft glowing halo
+        draw_circle(
+            x,
+            y,
+            bulb_r * (2.2 + 0.8 * twinkle),
+            Color::new(base.r, base.g, base.b, 0.12 + 0.22 * twinkle),
+        );
+        // Bulb body
+        draw_circle(
+            x,
+            y,
+            bulb_r,
+            Color::new(base.r, base.g, base.b, 0.55 + 0.45 * twinkle),
+        );
+        // Crisp bright filament glint
+        draw_circle(
+            x,
+            y,
+            bulb_r * 0.45,
+            Color::new(1.0, 1.0, 1.0, 0.45 + 0.55 * twinkle),
+        );
+    }
+}
+
 fn draw_empty_tile(cx: f32, cy: f32, cell_size: f32, r: usize, c: usize) {
     let tile_color = if (r + c).is_multiple_of(2) {
-        Color::from_rgba(248, 250, 252, 255)
+        Color::from_rgba(241, 247, 255, 255)
     } else {
-        Color::from_rgba(226, 232, 240, 255)
+        Color::from_rgba(219, 231, 246, 255)
     };
 
     draw_rectangle(
@@ -45,7 +129,7 @@ fn draw_empty_tile(cx: f32, cy: f32, cell_size: f32, r: usize, c: usize) {
         cell_size - 2.0,
         cell_size - 2.0,
         1.0,
-        Color::from_rgba(2, 132, 199, 120),
+        FROST_LINE,
     );
 }
 
@@ -98,28 +182,33 @@ fn draw_wall_barricade(
         );
 
         let node_r = (4.0 + 2.0 * shine_phase) * scale;
-        draw_circle(x1, y1, node_r, Color::from_rgba(255, 191, 0, main_alpha));
+        draw_circle(x1, y1, node_r, Color::from_rgba(255, 200, 64, main_alpha));
         draw_circle(
             x1,
             y1,
             node_r * 0.5,
-            Color::from_rgba(255, 255, 220, main_alpha),
+            Color::from_rgba(255, 252, 225, main_alpha),
         );
-        draw_circle(x2, y2, node_r, Color::from_rgba(255, 191, 0, main_alpha));
+        draw_circle(x2, y2, node_r, Color::from_rgba(255, 200, 64, main_alpha));
         draw_circle(
             x2,
             y2,
             node_r * 0.5,
-            Color::from_rgba(255, 255, 220, main_alpha),
+            Color::from_rgba(255, 252, 225, main_alpha),
         );
+        // Subtle champagne sparkle glints on active nodes
+        let glint_color = Color::from_rgba(255, 248, 210, (110.0 + 130.0 * shine_phase) as u8);
+        draw_sparkle(x1, y1, (4.5 + 2.5 * shine_phase) * scale, glint_color);
+        draw_sparkle(x2, y2, (4.5 + 2.5 * shine_phase) * scale, glint_color);
     } else {
+        let frost_pulse = (t * 2.2 + x1 * 0.03 + y1 * 0.03).sin() * 0.5 + 0.5;
         draw_line(
             x1,
             y1,
             x2,
             y2,
             10.0 * scale,
-            Color::from_rgba(0, 229, 255, 90),
+            Color::from_rgba(125, 232, 255, 85),
         );
         draw_line(
             x1,
@@ -127,14 +216,23 @@ fn draw_wall_barricade(
             x2,
             y2,
             5.0 * scale,
-            Color::from_rgba(0, 200, 230, 255),
+            Color::from_rgba(72, 202, 235, 255),
         );
-        draw_line(x1, y1, x2, y2, 2.0 * scale, WHITE);
+        draw_line(x1, y1, x2, y2, 2.0 * scale, FROST_WHITE);
 
-        draw_circle(x1, y1, 5.0 * scale, Color::from_rgba(0, 229, 255, 255));
-        draw_circle(x1, y1, 2.0 * scale, WHITE);
-        draw_circle(x2, y2, 5.0 * scale, Color::from_rgba(0, 229, 255, 255));
-        draw_circle(x2, y2, 2.0 * scale, WHITE);
+        draw_circle(x1, y1, 5.0 * scale, ICE_CYAN);
+        draw_circle(x1, y1, 2.2 * scale, WHITE);
+        draw_circle(x2, y2, 5.0 * scale, ICE_CYAN);
+        draw_circle(x2, y2, 2.2 * scale, WHITE);
+        if frost_pulse > 0.72 {
+            let glint_alpha = (((frost_pulse - 0.72) / 0.28) * 200.0) as u8;
+            draw_sparkle(
+                x1,
+                y1,
+                6.0 * scale,
+                Color::from_rgba(240, 250, 255, glint_alpha),
+            );
+        }
     }
 }
 
@@ -159,6 +257,7 @@ pub struct Hud {
     pub last_mouse_pos: (f32, f32),
     pub particles: Vec<Particle>,
     pub confetti: Vec<Confetti>,
+    pub snowflakes: Vec<Snowflake>,
     pub shockwaves: Vec<Shockwave>,
     pub wet_jumps: Vec<WetDropletJump>,
     pub wet_splashes: Vec<WetSplash>,
@@ -166,6 +265,7 @@ pub struct Hud {
     pub drag_start: Option<(f32, f32)>,
     pub is_dragging: bool,
     pub last_level_idx: usize,
+    pub celebration_spawned: bool,
     pub render_target: Option<RenderTarget>,
 }
 
@@ -208,6 +308,7 @@ impl Hud {
             last_mouse_pos: (0.0, 0.0),
             particles: Vec::new(),
             confetti: Vec::new(),
+            snowflakes: Vec::new(),
             shockwaves: Vec::new(),
             wet_jumps: Vec::new(),
             wet_splashes: Vec::new(),
@@ -215,6 +316,7 @@ impl Hud {
             drag_start: None,
             is_dragging: false,
             last_level_idx: 0,
+            celebration_spawned: false,
             render_target: None,
         }
     }
@@ -241,11 +343,11 @@ impl Hud {
         measure_text(text, self.font.as_ref(), font_size as u16, 1.0)
     }
 
-    pub fn spawn_burst(&mut self, x: f32, y: f32, color: Color, count: usize) {
+    pub fn spawn_burst(&mut self, x: f32, y: f32, color: Color, count: usize, sparkle: bool) {
         for _ in 0..count {
             let angle = rand::gen_range(0.0, std::f32::consts::TAU);
-            let speed = rand::gen_range(40.0, 140.0);
-            let life = rand::gen_range(0.4, 0.8);
+            let speed = rand::gen_range(40.0, 145.0);
+            let life = rand::gen_range(0.4, 0.85);
             self.particles.push(Particle {
                 x,
                 y,
@@ -255,7 +357,59 @@ impl Hud {
                 color,
                 life,
                 max_life: life,
+                sparkle,
             });
+        }
+    }
+
+    pub fn spawn_firework(&mut self, cx: f32, cy: f32, cell_size: f32) {
+        self.spawn_shockwave(cx, cy, CHAMPAGNE_GOLD, cell_size * 1.45);
+        self.spawn_shockwave(cx, cy, ICE_CYAN, cell_size * 1.0);
+        for (idx, &color) in FIREWORK_COLORS.iter().enumerate() {
+            let is_sparkle = idx < 2;
+            self.spawn_burst(cx, cy, color, 14, is_sparkle);
+        }
+    }
+
+    fn ensure_snowfall(&mut self, screen_w: f32, screen_h: f32) {
+        while self.snowflakes.len() < SNOW_TARGET_COUNT {
+            let is_gold = rand::gen_range(0.0, 1.0) < 0.24;
+            self.snowflakes.push(Snowflake {
+                x: rand::gen_range(0.0, screen_w.max(1.0)),
+                y: rand::gen_range(0.0, screen_h.max(1.0)),
+                speed_y: rand::gen_range(16.0, 44.0),
+                sway_amp: rand::gen_range(10.0, 28.0),
+                sway_freq: rand::gen_range(0.7, 1.7),
+                sway_phase: rand::gen_range(0.0, std::f32::consts::TAU),
+                radius: if is_gold {
+                    rand::gen_range(1.6, 3.4)
+                } else {
+                    rand::gen_range(1.4, 3.0)
+                },
+                alpha: if is_gold {
+                    rand::gen_range(0.35, 0.72)
+                } else {
+                    rand::gen_range(0.22, 0.60)
+                },
+                is_gold,
+            });
+        }
+    }
+
+    fn draw_snowfall(&self, offset_x: f32, offset_y: f32, scale: f32, t: f32) {
+        for flake in &self.snowflakes {
+            let x = flake.x + offset_x;
+            let y = flake.y + offset_y;
+            let r = flake.radius * scale;
+            if flake.is_gold {
+                let twinkle = (t * 2.6 + flake.sway_phase).sin() * 0.5 + 0.5;
+                let a = flake.alpha * (0.45 + 0.55 * twinkle);
+                let col = Color::new(CHAMPAGNE_GOLD.r, CHAMPAGNE_GOLD.g, CHAMPAGNE_GOLD.b, a);
+                draw_sparkle(x, y, r * 1.45, col);
+            } else {
+                let col = Color::new(FROST_WHITE.r, FROST_WHITE.g, FROST_WHITE.b, flake.alpha);
+                draw_circle(x, y, r, col);
+            }
         }
     }
 
@@ -427,14 +581,35 @@ impl Hud {
     }
 
     pub fn update_fx(&mut self, dt: f32) {
+        let time = get_time() as f32;
+        let sw = screen_width().max(1.0);
+        let sh = screen_height().max(1.0);
+        self.ensure_snowfall(sw, sh);
+        for flake in &mut self.snowflakes {
+            flake.y += flake.speed_y * dt;
+            flake.x += (time * flake.sway_freq + flake.sway_phase).sin() * flake.sway_amp * dt;
+            if flake.y > sh + 12.0 {
+                flake.y = -12.0;
+                flake.x = rand::gen_range(0.0, sw);
+            }
+            if flake.x < -16.0 {
+                flake.x = sw + 16.0;
+            } else if flake.x > sw + 16.0 {
+                flake.x = -16.0;
+            }
+        }
+
         for p in self.particles.iter_mut() {
             p.x += p.vx * dt;
             p.y += p.vy * dt;
+            if p.sparkle {
+                p.vx *= 0.96;
+                p.vy += 45.0 * dt;
+            }
             p.life -= dt;
         }
         self.particles.retain(|p| p.life > 0.0);
 
-        let time = get_time() as f32;
         for c in self.confetti.iter_mut() {
             c.vy += 85.0 * dt;
             c.vx += (time * 3.0 + c.sway_phase).sin() * 25.0 * dt;
@@ -571,6 +746,11 @@ impl Hud {
             self.drag_start = None;
             self.is_dragging = false;
             self.confetti.clear();
+            self.celebration_spawned = false;
+        }
+
+        if state.phase != GamePhase::Victory && state.phase != GamePhase::Defeat {
+            self.celebration_spawned = false;
         }
 
         // Initialize edge selection if not set
@@ -634,8 +814,9 @@ impl Hud {
         };
         let grid_bottom_margin = 20.0 * scale;
 
-        // 1. High-Contrast Deep Slate Ambient Background (#0f172a)
-        clear_background(Color::from_rgba(15, 23, 42, 255));
+        // 1. Midnight Navy New Year Backdrop with ambient snow & gold dust
+        clear_background(MIDNIGHT_BG);
+        let t = get_time() as f32;
 
         // 2. Draw Header
         self.draw_header(state, screen_w, safe_x, safe_y, header_h, scale);
@@ -643,6 +824,21 @@ impl Hud {
         // 3. Draw Stats Bar
         let stats_y = safe_y + header_h;
         self.draw_stats_bar(state, screen_w, safe_x, stats_y, stats_h, scale);
+
+        // Header fairy-light garland drawn after stats bar so halos glow cleanly over both
+        let header_lights = ((screen_w / (52.0 * scale)) as usize).clamp(8, 28);
+        draw_fairy_light_strip(
+            18.0 * scale,
+            stats_y,
+            screen_w - 18.0 * scale,
+            stats_y,
+            header_lights,
+            t,
+            scale,
+        );
+
+        // 3b. Gentle ambient snow & gold dust in the banner and margin area
+        self.draw_snowfall(0.0, 0.0, scale, t);
 
         // 4. Draw Level Banner
         let level_banner_y = stats_y + stats_h;
@@ -718,21 +914,15 @@ impl Hud {
         header_h: f32,
         scale: f32,
     ) {
-        // Dark Obsidian Header Bar
-        draw_rectangle(
-            0.0,
-            0.0,
-            screen_w,
-            safe_y + header_h,
-            Color::from_rgba(15, 23, 42, 255),
-        );
+        // Midnight Navy Header Bar with champagne-gold trim
+        draw_rectangle(0.0, 0.0, screen_w, safe_y + header_h, MIDNIGHT_BG);
         draw_line(
             0.0,
             safe_y + header_h,
             screen_w,
             safe_y + header_h,
-            3.0 * scale,
-            Color::from_rgba(0, 229, 255, 255),
+            2.5 * scale,
+            CHAMPAGNE_GOLD,
         );
 
         let title = &state.locales.header.title;
@@ -745,7 +935,7 @@ impl Hud {
             title_x,
             safe_y + header_h * 0.68,
             font_size,
-            Color::from_rgba(0, 230, 118, 255),
+            CHAMPAGNE_GOLD,
         );
 
         let subtitle = &state.locales.header.subtitle;
@@ -760,7 +950,7 @@ impl Hud {
                 subtitle_x,
                 safe_y + header_h * 0.64,
                 subtitle_font_size,
-                Color::from_rgba(226, 232, 240, 255),
+                FROST_WHITE,
             );
         }
     }
@@ -774,16 +964,9 @@ impl Hud {
         h: f32,
         scale: f32,
     ) {
-        // Deep Slate Container (#1e293b)
-        draw_rectangle(0.0, y, screen_w, h, Color::from_rgba(30, 41, 59, 255));
-        draw_line(
-            0.0,
-            y + h,
-            screen_w,
-            y + h,
-            2.0 * scale,
-            Color::from_rgba(51, 65, 85, 255),
-        );
+        // Midnight Indigo Stats Container
+        draw_rectangle(0.0, y, screen_w, h, MIDNIGHT_PANEL);
+        draw_line(0.0, y + h, screen_w, y + h, 1.8 * scale, MIDNIGHT_DIVIDER);
 
         let available_w = screen_w - safe_x * 2.0;
         let item_w = available_w / 4.0;
@@ -803,9 +986,9 @@ impl Hud {
         // Walls Remaining
         let walls_text = format!("{} / {}", state.walls_left, state.level.walls_per_turn);
         let walls_color = if state.walls_left > 0 {
-            Color::from_rgba(0, 229, 255, 255)
+            ICE_CYAN
         } else {
-            Color::from_rgba(255, 171, 0, 255)
+            CHAMPAGNE_GOLD
         };
         self.draw_stat_item(
             &state.locales.stats.walls,
@@ -821,7 +1004,7 @@ impl Hud {
         // Active Biomass
         let bio_count = state.grid.count_biomass();
         let bio_text = bio_count.to_string();
-        let bio_color = Color::from_rgba(0, 230, 118, 255);
+        let bio_color = FESTIVE_EMERALD;
         self.draw_stat_item(
             &state.locales.stats.biomass,
             &bio_text,
@@ -842,7 +1025,7 @@ impl Hud {
             y,
             item_w,
             h,
-            Color::from_rgba(255, 82, 82, 255),
+            FESTIVE_RUBY,
             scale,
         );
     }
@@ -896,13 +1079,32 @@ impl Hud {
         let box_x = (screen_w - box_w) / 2.0;
 
         let draw_x = (screen_w - dimensions.width) / 2.0;
-        self.draw_text_str(
-            &text,
-            draw_x.max(box_x + 8.0),
-            y + box_h * 0.70,
-            font_size,
-            Color::from_rgba(255, 255, 255, 255),
+        let text_x = draw_x.max(box_x + 8.0);
+        let text_y = y + box_h * 0.70;
+        self.draw_text_str(&text, text_x, text_y, font_size, FROST_WHITE);
+
+        // Subtle champagne sparkles flanking the level title
+        let t = get_time() as f32;
+        let twinkle = (t * 2.6).sin() * 0.5 + 0.5;
+        let sparkle_r = (4.5 + 2.0 * twinkle) * scale;
+        let sparkle_col = Color::new(
+            CHAMPAGNE_GOLD.r,
+            CHAMPAGNE_GOLD.g,
+            CHAMPAGNE_GOLD.b,
+            0.55 + 0.4 * twinkle,
         );
+        if text_x > 24.0 * scale {
+            draw_sparkle(
+                text_x - 16.0 * scale,
+                y + box_h * 0.50,
+                sparkle_r,
+                sparkle_col,
+            );
+        }
+        let right_x = text_x + dimensions.width + 16.0 * scale;
+        if right_x < screen_w - 16.0 * scale {
+            draw_sparkle(right_x, y + box_h * 0.50, sparkle_r, sparkle_col);
+        }
     }
 
     fn draw_button(
@@ -923,21 +1125,21 @@ impl Hud {
         };
 
         let bg_color = if active {
-            Color::from_rgba(2, 132, 199, 255) // Vibrant Sky Blue
+            Color::from_rgba(38, 62, 114, 255) // Festive Royal Indigo
         } else {
-            Color::from_rgba(30, 41, 59, 255) // Dark Slate
+            MIDNIGHT_PANEL
         };
         let border_color = if is_focused {
             Color::from_rgba(
-                (20.0 + 80.0 * pulse) as u8,
                 255,
-                (140.0 + 115.0 * pulse) as u8,
+                (210.0 + 40.0 * pulse) as u8,
+                (110.0 + 115.0 * pulse) as u8,
                 255,
             )
         } else if hovered {
-            Color::from_rgba(0, 230, 118, 255) // Neon Green
+            FESTIVE_EMERALD
         } else {
-            Color::from_rgba(0, 229, 255, 255) // Bright Cyan
+            CHAMPAGNE_GOLD
         };
 
         let border_w = if is_focused { 3.5 } else { 2.0 };
@@ -949,7 +1151,7 @@ impl Hud {
                 rect.w + 6.0,
                 rect.h + 6.0,
                 1.5,
-                Color::from_rgba(0, 230, 118, (120.0 + 100.0 * pulse) as u8),
+                Color::from_rgba(255, 212, 102, (120.0 + 100.0 * pulse) as u8),
             );
         }
 
@@ -982,13 +1184,13 @@ impl Hud {
     ) -> Option<SoundTrigger> {
         let mut sound_trigger = None;
 
-        // Dark ambient backdrop
+        // Dark midnight backdrop
         draw_rectangle(
             0.0,
             0.0,
             screen_w,
             screen_h,
-            Color::from_rgba(15, 23, 42, 220),
+            Color::from_rgba(8, 12, 28, 220),
         );
 
         let card_w = (340.0 * scale).min(screen_w - 30.0);
@@ -996,22 +1198,9 @@ impl Hud {
         let card_x = (screen_w - card_w) / 2.0;
         let card_y = (screen_h - card_h) / 2.0;
 
-        // Slate container with neon cyan border
-        draw_rectangle(
-            card_x,
-            card_y,
-            card_w,
-            card_h,
-            Color::from_rgba(30, 41, 59, 255),
-        );
-        draw_rectangle_lines(
-            card_x,
-            card_y,
-            card_w,
-            card_h,
-            3.0 * scale,
-            Color::from_rgba(0, 229, 255, 255),
-        );
+        // Midnight indigo container with champagne-gold border
+        draw_rectangle(card_x, card_y, card_w, card_h, MIDNIGHT_PANEL);
+        draw_rectangle_lines(card_x, card_y, card_w, card_h, 3.0 * scale, CHAMPAGNE_GOLD);
 
         // Title: PAUSED
         let title = &state.locales.modal.pause;
@@ -1022,7 +1211,7 @@ impl Hud {
             card_x + (card_w - title_dim.width) / 2.0,
             card_y + 40.0 * scale,
             title_size,
-            Color::from_rgba(0, 230, 118, 255),
+            CHAMPAGNE_GOLD,
         );
 
         if up_pressed {
@@ -1280,45 +1469,76 @@ impl Hud {
         camera.render_target = Some(rt.clone());
         set_camera(&camera);
 
-        clear_background(Color::from_rgba(15, 23, 42, 255));
+        let t = get_time() as f32;
+        clear_background(MIDNIGHT_BG);
+
+        // Ambient snow & gold dust behind the grid plate (keeps tiles clean)
+        self.draw_snowfall(-viewport_x, -viewport_y, scale, t);
 
         let gx = self.pan_offset.0;
         let gy = self.pan_offset.1;
 
-        let t = get_time() as f32;
-
-        // 4. Draw Solid Scrollable Reactor Core Boundary (attached to grid coordinates gx, gy)
+        // 4. Draw Solid Scrollable Grid Frame with Festive Gold & Fairy-Light Border
         let box_x = gx - pad;
         let box_y = gy - pad;
 
         // Solid background plate behind grid
-        draw_rectangle(
-            box_x,
-            box_y,
-            box_w,
-            box_h,
-            Color::from_rgba(30, 41, 59, 255),
-        );
+        draw_rectangle(box_x, box_y, box_w, box_h, MIDNIGHT_PANEL);
 
-        // Solid thick cyan outer frame
-        draw_rectangle_lines(
-            box_x,
-            box_y,
-            box_w,
-            box_h,
-            5.0 * scale,
-            Color::from_rgba(0, 229, 255, 255),
-        );
+        // Champagne-gold outer frame
+        draw_rectangle_lines(box_x, box_y, box_w, box_h, 5.0 * scale, CHAMPAGNE_GOLD);
 
-        // Subtle inner accent line
+        // Crisp frost inner accent line
         draw_rectangle_lines(
-            box_x + 2.0 * scale,
-            box_y + 2.0 * scale,
-            box_w - 4.0 * scale,
-            box_h - 4.0 * scale,
+            box_x + 2.5 * scale,
+            box_y + 2.5 * scale,
+            box_w - 5.0 * scale,
+            box_h - 5.0 * scale,
             1.5 * scale,
-            Color::from_rgba(2, 132, 199, 180),
+            Color::from_rgba(200, 232, 255, 190),
         );
+
+        // Twinkling fairy lights along top & bottom edges of the grid frame
+        let h_lights = ((box_w / (56.0 * scale)) as usize).clamp(5, 20);
+        draw_fairy_light_strip(
+            box_x + 8.0 * scale,
+            box_y,
+            box_x + box_w - 8.0 * scale,
+            box_y,
+            h_lights,
+            t,
+            scale,
+        );
+        draw_fairy_light_strip(
+            box_x + 8.0 * scale,
+            box_y + box_h,
+            box_x + box_w - 8.0 * scale,
+            box_y + box_h,
+            h_lights,
+            t + 0.8,
+            scale,
+        );
+        let v_lights = ((box_h / (56.0 * scale)) as usize).clamp(4, 16);
+        if v_lights >= 3 {
+            draw_fairy_light_strip(
+                box_x,
+                box_y + 32.0 * scale,
+                box_x,
+                box_y + box_h - 32.0 * scale,
+                v_lights - 2,
+                t + 1.4,
+                scale,
+            );
+            draw_fairy_light_strip(
+                box_x + box_w,
+                box_y + 32.0 * scale,
+                box_x + box_w,
+                box_y + box_h - 32.0 * scale,
+                v_lights - 2,
+                t + 2.1,
+                scale,
+            );
+        }
 
         // 5. Render Checkered Grid Cells
         for r in 0..rows {
@@ -1455,7 +1675,7 @@ impl Hud {
                                 center_x - base_r * 0.25,
                                 center_y - base_r * 0.25,
                                 base_r * 0.28,
-                                Color::new(1.0, 1.0, 1.0, core_alpha),
+                                Color::new(1.0, 0.98, 0.88, core_alpha),
                             );
                         }
                     }
@@ -1532,9 +1752,9 @@ impl Hud {
         if let Some(edge) = self.hovered_edge {
             let is_in_construction = state.placed_walls_this_turn.contains(&edge);
             let highlight_color = if is_in_construction {
-                Color::from_rgba(255, 82, 82, 255) // Red warning highlight for removal
+                FESTIVE_RUBY // Red warning highlight for removal
             } else {
-                Color::from_rgba(0, 229, 255, 255) // Cyan highlight for placement
+                ICE_CYAN // Frost-cyan highlight for placement
             };
 
             self.draw_edge_highlight(edge, gx, gy, cell_size, cell_size, highlight_color, scale);
@@ -1549,9 +1769,9 @@ impl Hud {
             if let Some(edge) = self.selected_edge {
                 let is_in_construction = state.placed_walls_this_turn.contains(&edge);
                 let reticle_color = if is_in_construction {
-                    Color::from_rgba(255, 82, 82, 255) // Red warning for removal
+                    FESTIVE_RUBY // Red warning for removal
                 } else {
-                    Color::from_rgba(0, 229, 255, 255) // Cyan for placement
+                    ICE_CYAN // Frost-cyan for placement
                 };
 
                 self.draw_edge_reticle(edge, gx, gy, cell_size, reticle_color, scale);
@@ -1610,11 +1830,7 @@ impl Hud {
         for &(r, c) in &state.newly_starved_this_step {
             let cx = gx + (c as f32 + 0.5) * cell_size;
             let cy = gy + (r as f32 + 0.5) * cell_size;
-            self.spawn_shockwave(cx, cy, Color::from_rgba(255, 61, 0, 255), cell_size * 1.4);
-            self.spawn_shockwave(cx, cy, Color::from_rgba(255, 145, 0, 255), cell_size * 1.0);
-            self.spawn_burst(cx, cy, Color::from_rgba(255, 61, 0, 255), 24);
-            self.spawn_burst(cx, cy, Color::from_rgba(255, 145, 0, 255), 24);
-            self.spawn_burst(cx, cy, Color::from_rgba(255, 234, 0, 255), 16);
+            self.spawn_firework(cx, cy, cell_size);
         }
         state.newly_starved_this_step.clear();
 
@@ -1853,11 +2069,15 @@ impl Hud {
             draw_circle_lines(sw.cx, sw.cy, sw.radius, 4.0 * scale, color);
         }
 
-        // 9d. Particle Bursts & Spores
+        // 9d. Particle Bursts, Firework Sparks & Spores
         for p in &self.particles {
             let alpha = (p.life / p.max_life).clamp(0.0, 1.0);
             let color = Color::new(p.color.r, p.color.g, p.color.b, alpha);
-            draw_circle(p.x, p.y, p.radius, color);
+            if p.sparkle {
+                draw_sparkle(p.x, p.y, p.radius * 1.45, color);
+            } else {
+                draw_circle(p.x, p.y, p.radius, color);
+            }
         }
 
         // Switch back to screen camera
@@ -1895,14 +2115,14 @@ impl Hud {
                     self.hovered_edge = None;
                     self.suppressed_hover_edge = Some(edge);
                 }
-                self.spawn_shockwave(wx, wy, Color::from_rgba(255, 82, 82, 255), cell_size * 1.1);
-                self.spawn_burst(wx, wy, Color::from_rgba(255, 171, 0, 255), 20);
+                self.spawn_shockwave(wx, wy, FESTIVE_RUBY, cell_size * 1.1);
+                self.spawn_burst(wx, wy, CHAMPAGNE_GOLD, 20, true);
                 return Some(SoundTrigger::WallPlace);
             }
             None
         } else if state.walls_left > 0 && state.try_place_wall(edge) {
-            self.spawn_shockwave(wx, wy, Color::from_rgba(0, 229, 255, 255), cell_size * 0.9);
-            self.spawn_burst(wx, wy, Color::from_rgba(0, 229, 255, 255), 16);
+            self.spawn_shockwave(wx, wy, ICE_CYAN, cell_size * 0.9);
+            self.spawn_burst(wx, wy, CHAMPAGNE_SOFT, 16, true);
             Some(SoundTrigger::WallPlace)
         } else {
             Some(SoundTrigger::InvalidMove)
@@ -1963,15 +2183,20 @@ impl Hud {
         // Dark Translucent Backdrop
         draw_rectangle(0.0, 0.0, screen_w, screen_h, Color::from_rgba(0, 0, 0, 190));
 
-        // Manage and trigger confetti celebration on the final level victory
+        // Manage and trigger celebratory confetti on every level victory
         if is_congrats {
-            if self.confetti.is_empty() {
+            if !self.celebration_spawned {
+                self.celebration_spawned = true;
                 self.spawn_confetti_burst(screen_w * 0.25, screen_h * 0.75, 45, scale);
                 self.spawn_confetti_burst(screen_w * 0.75, screen_h * 0.75, 45, scale);
                 self.spawn_confetti_burst(screen_w * 0.50, screen_h * 0.50, 30, scale);
             } else if self.confetti.len() < 160 {
                 self.spawn_confetti_rain(screen_w, scale, 2);
             }
+        } else if is_win && !self.celebration_spawned {
+            self.celebration_spawned = true;
+            self.spawn_confetti_burst(screen_w * 0.30, screen_h * 0.65, 32, scale);
+            self.spawn_confetti_burst(screen_w * 0.70, screen_h * 0.65, 32, scale);
         }
 
         // Draw ambient celebration confetti
@@ -1990,29 +2215,47 @@ impl Hud {
         let card_x = (screen_w - card_w) / 2.0;
         let card_y = (screen_h - card_h) / 2.0;
 
+        let t = get_time() as f32;
         let border_color = if is_congrats {
-            let pulse = (get_time() as f32 * 3.5).sin() * 0.5 + 0.5;
+            let pulse = (t * 3.5).sin() * 0.5 + 0.5;
             Color::from_rgba(
-                (255.0 * pulse + 0.0 * (1.0 - pulse)) as u8,
-                (215.0 * pulse + 230.0 * (1.0 - pulse)) as u8,
-                (0.0 * pulse + 118.0 * (1.0 - pulse)) as u8,
+                (255.0 * pulse + 16.0 * (1.0 - pulse)) as u8,
+                (212.0 * pulse + 224.0 * (1.0 - pulse)) as u8,
+                (102.0 * pulse + 132.0 * (1.0 - pulse)) as u8,
                 255,
             )
         } else if is_win {
-            Color::from_rgba(0, 230, 118, 255)
+            CHAMPAGNE_GOLD
         } else {
-            Color::from_rgba(255, 82, 82, 255)
+            FESTIVE_RUBY
         };
 
-        // Dark Card Body (#0f172a)
-        draw_rectangle(
-            card_x,
-            card_y,
-            card_w,
-            card_h,
-            Color::from_rgba(15, 23, 42, 255),
-        );
+        // Midnight Card Body
+        draw_rectangle(card_x, card_y, card_w, card_h, MIDNIGHT_PANEL_DARK);
         draw_rectangle_lines(card_x, card_y, card_w, card_h, 3.5 * scale, border_color);
+
+        if is_win {
+            let corners = [
+                (card_x, card_y),
+                (card_x + card_w, card_y),
+                (card_x, card_y + card_h),
+                (card_x + card_w, card_y + card_h),
+            ];
+            for (i, &(cx, cy)) in corners.iter().enumerate() {
+                let tw = (t * 3.2 + i as f32 * 1.4).sin() * 0.5 + 0.5;
+                draw_sparkle(
+                    cx,
+                    cy,
+                    (7.0 + 4.0 * tw) * scale,
+                    Color::new(
+                        CHAMPAGNE_GOLD.r,
+                        CHAMPAGNE_GOLD.g,
+                        CHAMPAGNE_GOLD.b,
+                        0.6 + 0.4 * tw,
+                    ),
+                );
+            }
+        }
 
         let title = if is_congrats {
             &state.locales.modal.congratulations
@@ -2058,12 +2301,17 @@ impl Hud {
 
             let stars_str = star_rating_str(state.star_rating);
             let star_dim = self.measure_text_str(stars_str, 32.0 * scale);
-            self.draw_text_str(
-                stars_str,
-                card_x + (card_w - star_dim.width) / 2.0,
-                card_y + 112.0 * scale,
-                32.0 * scale,
-                Color::from_rgba(255, 215, 0, 255), // Bright Gold
+            let star_x = card_x + (card_w - star_dim.width) / 2.0;
+            let star_y = card_y + 112.0 * scale;
+            self.draw_text_str(stars_str, star_x, star_y, 32.0 * scale, CHAMPAGNE_GOLD);
+            let tw = (t * 4.0).sin() * 0.5 + 0.5;
+            draw_flanking_sparkles(
+                star_x - 18.0 * scale,
+                star_x + star_dim.width + 18.0 * scale,
+                star_y - 10.0 * scale,
+                scale,
+                tw,
+                CHAMPAGNE_SOFT,
             );
 
             let msg = state
@@ -2091,12 +2339,17 @@ impl Hud {
         } else if is_win {
             let stars_str = star_rating_str(state.star_rating);
             let star_dim = self.measure_text_str(stars_str, 32.0 * scale);
-            self.draw_text_str(
-                stars_str,
-                card_x + (card_w - star_dim.width) / 2.0,
-                card_y + 90.0 * scale,
-                32.0 * scale,
-                Color::from_rgba(255, 215, 0, 255), // Bright Gold
+            let star_x = card_x + (card_w - star_dim.width) / 2.0;
+            let star_y = card_y + 90.0 * scale;
+            self.draw_text_str(stars_str, star_x, star_y, 32.0 * scale, CHAMPAGNE_GOLD);
+            let tw = (t * 4.0).sin() * 0.5 + 0.5;
+            draw_flanking_sparkles(
+                star_x - 18.0 * scale,
+                star_x + star_dim.width + 18.0 * scale,
+                star_y - 10.0 * scale,
+                scale,
+                tw,
+                CHAMPAGNE_SOFT,
             );
 
             let msg = state.locales.modal.format_sector_cleared(state.turn_number);
