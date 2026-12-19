@@ -2,7 +2,10 @@
 -repackageclasses ''
 -allowaccessmodification
 
-# Keep Android Activity and entry point
+# Keep Android Activities and entry points
+-keep public class org.dymka.biomass.IntroActivity {
+    public *;
+}
 -keep public class org.dymka.biomass.MainActivity {
     public *;
 }

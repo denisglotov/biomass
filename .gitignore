@@ -7,6 +7,9 @@
 biomass.wasm
 biomass.zip
 
+# Intro movie source & build outputs
+/intro/
+
 # Virtual environments & IDEs
 .venv/
 .idea/

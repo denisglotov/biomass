@@ -69,10 +69,249 @@
         outline: none;
         flex: 1;
       }
+      #intro-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        background: #0b1124;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        opacity: 1;
+        transition: opacity 0.45s ease;
+        overflow: hidden;
+        touch-action: manipulation;
+      }
+      #intro-overlay.visible {
+        display: flex;
+      }
+      #intro-overlay.hiding {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #intro-stage {
+        position: relative;
+        height: 100dvh;
+        width: min(100vw, calc(100dvh * 9 / 16));
+        max-width: 100vw;
+        background: #0b1124;
+        overflow: hidden;
+        user-select: none;
+      }
+      #intro-video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .intro-scrim-top,
+      .intro-scrim-bottom {
+        position: absolute;
+        left: 0;
+        right: 0;
+        pointer-events: none;
+      }
+      .intro-scrim-top {
+        top: 0;
+        height: 28%;
+        background: linear-gradient(to bottom, rgba(11, 17, 36, 0.82), rgba(11, 17, 36, 0));
+      }
+      .intro-scrim-bottom {
+        bottom: 0;
+        height: 28%;
+        background: linear-gradient(to top, rgba(11, 17, 36, 0.88), rgba(11, 17, 36, 0));
+      }
+      .intro-controls {
+        position: absolute;
+        top: max(14px, env(safe-area-inset-top));
+        left: 14px;
+        right: 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        z-index: 4;
+      }
+      .intro-btn {
+        appearance: none;
+        background: rgba(20, 29, 56, 0.78);
+        color: #ffd466;
+        border: 1.5px solid rgba(255, 212, 102, 0.75);
+        border-radius: 999px;
+        padding: 7px 16px;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        cursor: pointer;
+        backdrop-filter: blur(6px);
+        transition: transform 0.15s ease, background 0.15s ease;
+      }
+      .intro-btn:hover {
+        background: rgba(34, 48, 86, 0.92);
+      }
+      .intro-btn:active {
+        transform: scale(0.96);
+      }
+      #intro-sound {
+        visibility: hidden;
+      }
+      #intro-sound.needed {
+        visibility: visible;
+      }
+      #intro-eyebrow {
+        position: absolute;
+        top: max(64px, calc(env(safe-area-inset-top) + 52px));
+        left: 50%;
+        transform: translateX(-50%);
+        max-width: calc(100% - 36px);
+        white-space: nowrap;
+        background: rgba(20, 29, 56, 0.78);
+        border: 1.5px solid rgba(255, 212, 102, 0.85);
+        border-radius: 999px;
+        padding: 7px 20px;
+        color: #ffd466;
+        font-size: clamp(11px, 2.9vw, 15px);
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-align: center;
+        text-shadow: 0 2px 8px rgba(4, 8, 20, 0.8);
+        opacity: 0;
+        transition: opacity 0.45s ease;
+        pointer-events: none;
+        z-index: 3;
+      }
+      #intro-caption {
+        position: absolute;
+        bottom: max(36px, calc(env(safe-area-inset-bottom) + 28px));
+        left: 20px;
+        right: 20px;
+        text-align: center;
+        font-size: clamp(16px, 4.4vw, 23px);
+        font-weight: 600;
+        line-height: 1.32;
+        text-shadow: 0 2px 10px rgba(4, 8, 20, 0.95);
+        opacity: 0;
+        transition: opacity 0.45s ease;
+        pointer-events: none;
+        z-index: 3;
+      }
+      #intro-caption .line1 {
+        color: #eef6ff;
+      }
+      #intro-caption .line2 {
+        color: #ffeab0;
+      }
+      #intro-caption .rule {
+        width: 82px;
+        height: 2px;
+        margin: 12px auto 0;
+        background: linear-gradient(90deg, transparent, #ffd466, #7de8ff, #ffd466, transparent);
+      }
+      #intro-title-top {
+        position: absolute;
+        top: 10%;
+        left: 16px;
+        right: 16px;
+        text-align: center;
+        opacity: 0;
+        transition: opacity 0.5s ease;
+        pointer-events: none;
+        z-index: 3;
+      }
+      #intro-title-top .eyebrow {
+        color: #ffd466;
+        font-size: clamp(12px, 3.2vw, 17px);
+        font-weight: 600;
+        letter-spacing: 0.2em;
+        text-shadow: 0 2px 10px rgba(4, 8, 20, 0.9);
+        margin-bottom: 6px;
+      }
+      #intro-title-top .wordmark {
+        color: #e4fff0;
+        font-size: clamp(36px, 11vw, 62px);
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        line-height: 1.1;
+        -webkit-text-stroke: 1.5px #0ca86c;
+        text-shadow:
+          0 0 18px rgba(16, 224, 132, 0.85),
+          0 4px 12px rgba(4, 10, 24, 0.9);
+      }
+      #intro-title-bottom {
+        position: absolute;
+        bottom: max(40px, calc(env(safe-area-inset-bottom) + 32px));
+        left: 16px;
+        right: 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+        opacity: 0;
+        transition: opacity 0.5s ease;
+        pointer-events: none;
+        z-index: 3;
+      }
+      #intro-title-bottom .tagline {
+        color: #eef6ff;
+        font-size: clamp(13px, 3.6vw, 19px);
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-align: center;
+        text-shadow: 0 2px 10px rgba(4, 8, 20, 0.95);
+      }
+      #intro-cta {
+        pointer-events: auto;
+        background: rgba(20, 29, 56, 0.9);
+        color: #ffd466;
+        border: 2.5px solid #ffd466;
+        border-radius: 999px;
+        padding: 12px 30px;
+        font-size: clamp(14px, 3.8vw, 19px);
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        box-shadow: 0 0 22px rgba(255, 212, 102, 0.45);
+        cursor: pointer;
+        opacity: 0;
+        transition: opacity 0.5s ease, transform 0.15s ease;
+        animation: intro-pulse 1.8s ease-in-out infinite;
+      }
+      @keyframes intro-pulse {
+        0%,
+        100% {
+          box-shadow: 0 0 18px rgba(255, 212, 102, 0.35);
+        }
+        50% {
+          box-shadow: 0 0 30px rgba(255, 212, 102, 0.75);
+        }
+      }
     </style>
   </head>
   <body>
     <canvas id="glcanvas" tabindex="1"></canvas>
+    <div id="intro-overlay" role="dialog" aria-label="Intro">
+      <div id="intro-stage">
+        <video id="intro-video" playsinline preload="auto" src="assets/intro/biomass_intro.mp4"></video>
+        <div class="intro-scrim-top"></div>
+        <div class="intro-scrim-bottom"></div>
+        <div class="intro-controls">
+          <button id="intro-sound" class="intro-btn" type="button" aria-label="Sound">🔇</button>
+          <button id="intro-skip" class="intro-btn" type="button">Skip</button>
+        </div>
+        <div id="intro-eyebrow"></div>
+        <div id="intro-caption">
+          <div class="line1"></div>
+          <div class="line2"></div>
+          <div class="rule"></div>
+        </div>
+        <div id="intro-title-top">
+          <div class="eyebrow"></div>
+          <div class="wordmark"></div>
+        </div>
+        <div id="intro-title-bottom">
+          <div class="tagline"></div>
+          <button id="intro-cta" type="button"></button>
+        </div>
+      </div>
+    </div>
 
     <script>
       window.biomassAudioCtx = null;
@@ -178,6 +417,149 @@
       }
     </script>
     <script>
+      window.detectBiomassLocale = function () {
+        const lang = (
+          navigator.language ||
+          (navigator.languages && navigator.languages[0]) ||
+          'en'
+        ).toLowerCase();
+        if (lang.startsWith('ru')) return { code: 1, tag: 'ru-RU' };
+        if (lang.startsWith('es')) return { code: 2, tag: 'es-ES' };
+        if (lang.startsWith('de')) return { code: 3, tag: 'de-DE' };
+        if (lang.startsWith('fr')) return { code: 4, tag: 'fr-FR' };
+        if (lang.startsWith('ja') || lang.startsWith('jp')) return { code: 5, tag: 'ja-JP' };
+        if (lang.startsWith('zh') || lang.startsWith('cn')) return { code: 6, tag: 'zh-CN' };
+        if (lang.startsWith('ko') || lang.startsWith('kr')) return { code: 7, tag: 'ko-KR' };
+        if (lang.startsWith('it')) return { code: 8, tag: 'it-IT' };
+        if (lang.startsWith('pt')) return { code: 9, tag: 'pt-BR' };
+        return { code: 0, tag: 'en-US' };
+      };
+
+      (function initIntroMovie() {
+        const overlay = document.getElementById('intro-overlay');
+        const video = document.getElementById('intro-video');
+        const skipBtn = document.getElementById('intro-skip');
+        const soundBtn = document.getElementById('intro-sound');
+        const eyebrowEl = document.getElementById('intro-eyebrow');
+        const captionEl = document.getElementById('intro-caption');
+        const line1El = captionEl.querySelector('.line1');
+        const line2El = captionEl.querySelector('.line2');
+        const titleTopEl = document.getElementById('intro-title-top');
+        const titleBottomEl = document.getElementById('intro-title-bottom');
+        const ctaBtn = document.getElementById('intro-cta');
+        const canvas = document.getElementById('glcanvas');
+
+        let localeData = null;
+        let activeSceneIdx = -1;
+        let closed = false;
+        let rafId = null;
+
+        function closeIntro() {
+          if (closed) return;
+          closed = true;
+          if (rafId) cancelAnimationFrame(rafId);
+          video.pause();
+          overlay.classList.add('hiding');
+          setTimeout(() => {
+            overlay.classList.remove('visible', 'hiding');
+            canvas.focus();
+          }, 460);
+        }
+
+        function unmuteVideo() {
+          if (video.muted) {
+            video.muted = false;
+            video.play().catch(() => {});
+          }
+          soundBtn.classList.remove('needed');
+        }
+
+        function updateOverlay() {
+          if (closed) return;
+          if (localeData) {
+            const t = video.currentTime;
+            const scenes = localeData.scenes;
+            let matched = -1;
+            for (let i = 0; i < scenes.length; i++) {
+              if (t >= scenes[i].start && t <= scenes[i].end) {
+                matched = i;
+                break;
+              }
+            }
+            if (matched !== activeSceneIdx) {
+              activeSceneIdx = matched;
+              if (matched >= 0) {
+                const sc = scenes[matched];
+                eyebrowEl.textContent = sc.eyebrow;
+                line1El.textContent = sc.line1;
+                line2El.textContent = sc.line2 || '';
+              }
+            }
+            const showScene = matched >= 0 ? '1' : '0';
+            eyebrowEl.style.opacity = showScene;
+            captionEl.style.opacity = showScene;
+
+            const tc = localeData.title_card;
+            const showTitle = t >= tc.start && t <= tc.end ? '1' : '0';
+            titleTopEl.style.opacity = showTitle;
+            titleBottomEl.style.opacity = showTitle;
+            ctaBtn.style.opacity = t >= tc.cta_start && t <= tc.end ? '1' : '0';
+          }
+          rafId = requestAnimationFrame(updateOverlay);
+        }
+
+        overlay.classList.add('visible');
+
+        const { tag } = window.detectBiomassLocale();
+        fetch('assets/intro/captions.json')
+          .then((r) => r.json())
+          .then((all) => {
+            localeData = all[tag] || all['en-US'];
+            skipBtn.textContent = localeData.skip || 'Skip';
+            titleTopEl.querySelector('.eyebrow').textContent = '★ ' + localeData.title_card.eyebrow + ' ★';
+            titleTopEl.querySelector('.wordmark').textContent = localeData.title_card.title;
+            titleBottomEl.querySelector('.tagline').textContent = localeData.title_card.tagline;
+            ctaBtn.textContent = '▶ ' + localeData.title_card.cta;
+          })
+          .catch(() => {});
+
+        skipBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          closeIntro();
+        });
+        ctaBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          closeIntro();
+        });
+        soundBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          unmuteVideo();
+        });
+        overlay.addEventListener('pointerdown', () => {
+          if (video.muted) unmuteVideo();
+        });
+        video.addEventListener('ended', closeIntro);
+        video.addEventListener('error', closeIntro);
+        window.addEventListener(
+          'keydown',
+          (e) => {
+            if (!closed && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) {
+              closeIntro();
+            }
+          },
+          { once: false }
+        );
+
+        video.play().catch(() => {
+          // Browser blocked unmuted autoplay; start muted and offer tap-to-unmute
+          video.muted = true;
+          soundBtn.classList.add('needed');
+          video.play().catch(closeIntro);
+        });
+
+        rafId = requestAnimationFrame(updateOverlay);
+      })();
+
       // Load mq_js_bundle.js with cache busting
       const script = document.createElement('script');
       script.src = 'mq_js_bundle.js?t=' + Date.now();
@@ -240,21 +622,7 @@
         miniquad_add_plugin({
           register_plugin: function (env_obj) {
             env_obj.env.biomass_get_system_language = function () {
-              const lang = (
-                navigator.language ||
-                (navigator.languages && navigator.languages[0]) ||
-                'en'
-              ).toLowerCase();
-              if (lang.startsWith('ru')) return 1;
-              if (lang.startsWith('es')) return 2;
-              if (lang.startsWith('de')) return 3;
-              if (lang.startsWith('fr')) return 4;
-              if (lang.startsWith('ja') || lang.startsWith('jp')) return 5;
-              if (lang.startsWith('zh') || lang.startsWith('cn')) return 6;
-              if (lang.startsWith('ko') || lang.startsWith('kr')) return 7;
-              if (lang.startsWith('it')) return 8;
-              if (lang.startsWith('pt')) return 9;
-              return 0; // Default en-US
+              return window.detectBiomassLocale().code;
             };
           },
           version: 1,

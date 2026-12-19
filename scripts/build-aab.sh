@@ -83,9 +83,12 @@ METADATA_ARGS=()
 # Ensure Android TV leanback and banner requirements are patched into the manifest
 python3 "${PROJECT_ROOT}/scripts/patch-android-tv-manifest.py" "$BIN_DIR/AndroidManifest.xml"
 
-# 1. Compile resources into proto format for AAB
+# Inject IntroActivity launcher before MainActivity and compile into classes.dex
+python3 "${PROJECT_ROOT}/scripts/patch-android-intro.py" "$BIN_DIR"
+
+# 1. Compile resources into proto format for AAB (keep .mp4 uncompressed for AssetFileDescriptor)
 "$AAPT2" compile --dir res -o "$TMP_DIR/compiled_res.zip"
-"$AAPT2" link --proto-format -o "$TMP_DIR/base_linked.apk" \
+"$AAPT2" link --proto-format -0 mp4 -o "$TMP_DIR/base_linked.apk" \
   -I "$ANDROID_JAR" \
   --manifest "$BIN_DIR/AndroidManifest.xml" \
   "$TMP_DIR/compiled_res.zip" -A assets

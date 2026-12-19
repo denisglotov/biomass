@@ -1,0 +1,422 @@
+{
+  "en-US": {
+    "scenes": [
+      {
+        "start": 0.55,
+        "end": 5.55,
+        "eyebrow": "NEW YEAR'S EVE  ·  23:59:55",
+        "line1": "Sector 7 Bio-Lab was",
+        "line2": "ready to celebrate."
+      },
+      {
+        "start": 6.35,
+        "end": 11.45,
+        "eyebrow": "00:00:00  ·  MIDNIGHT",
+        "line1": "One reckless toast.",
+        "line2": "One stray golden drop."
+      },
+      {
+        "start": 12.35,
+        "end": 17.55,
+        "eyebrow": "FIZZ + SCIENCE = MAGIC",
+        "line1": "The biomass woke up...",
+        "line2": "in a party mood!"
+      },
+      {
+        "start": 18.35,
+        "end": 24.45,
+        "eyebrow": "ONE DROP BECAME MANY",
+        "line1": "Seal it in golden walls",
+        "line2": "before it owns the floor!"
+      }
+    ],
+    "title_card": {
+      "start": 25.1,
+      "end": 31.8,
+      "cta_start": 26.2,
+      "eyebrow": "HAPPY NEW YEAR",
+      "title": "BIOMASS",
+      "tagline": "CONTAIN THE CELEBRATION",
+      "cta": "TAP TO PLAY"
+    },
+    "skip": "Skip"
+  },
+  "ru-RU": {
+    "scenes": [
+      {
+        "start": 0.55,
+        "end": 5.55,
+        "eyebrow": "НОВЫЙ ГОД  ·  23:59:55",
+        "line1": "Биолаборатория Сектора 7",
+        "line2": "была готова к празднику."
+      },
+      {
+        "start": 6.35,
+        "end": 11.45,
+        "eyebrow": "00:00:00  ·  ПОЛНОЧЬ",
+        "line1": "Один смелый тост.",
+        "line2": "Одна шальная золотая капля."
+      },
+      {
+        "start": 12.35,
+        "end": 17.55,
+        "eyebrow": "ПУЗЫРЬКИ + НАУКА = МАГИЯ",
+        "line1": "Биомасса проснулась...",
+        "line2": "в праздничном настроении!"
+      },
+      {
+        "start": 18.35,
+        "end": 24.45,
+        "eyebrow": "ОДНА КАПЛЯ СТАЛА МНОГИМИ",
+        "line1": "Закрой её золотыми стенами,",
+        "line2": "пока она не заняла весь зал!"
+      }
+    ],
+    "title_card": {
+      "start": 25.1,
+      "end": 31.8,
+      "cta_start": 26.2,
+      "eyebrow": "С НОВЫМ ГОДОМ",
+      "title": "БИОМАССА",
+      "tagline": "СДЕРЖИ ПРАЗДНИК",
+      "cta": "ИГРАТЬ"
+    },
+    "skip": "Пропустить"
+  },
+  "es-ES": {
+    "scenes": [
+      {
+        "start": 0.55,
+        "end": 5.55,
+        "eyebrow": "NOCHEVIEJA  ·  23:59:55",
+        "line1": "El Bio-Lab del Sector 7",
+        "line2": "estaba listo para brindar."
+      },
+      {
+        "start": 6.35,
+        "end": 11.45,
+        "eyebrow": "00:00:00  ·  MEDIANOCHE",
+        "line1": "Un brindis descuidado.",
+        "line2": "Una gota dorada fugitiva."
+      },
+      {
+        "start": 12.35,
+        "end": 17.55,
+        "eyebrow": "BURBUJAS + CIENCIA = MAGIA",
+        "line1": "La biomasa despertó...",
+        "line2": "¡con ganas de fiesta!"
+      },
+      {
+        "start": 18.35,
+        "end": 24.45,
+        "eyebrow": "UNA GOTA SE MULTIPLICÓ",
+        "line1": "Enciérrala con muros dorados",
+        "line2": "¡antes de que tome el suelo!"
+      }
+    ],
+    "title_card": {
+      "start": 25.1,
+      "end": 31.8,
+      "cta_start": 26.2,
+      "eyebrow": "FELIZ AÑO NUEVO",
+      "title": "BIOMASS",
+      "tagline": "CONTÉN LA CELEBRACIÓN",
+      "cta": "TOCA PARA JUGAR"
+    },
+    "skip": "Saltar"
+  },
+  "de-DE": {
+    "scenes": [
+      {
+        "start": 0.55,
+        "end": 5.55,
+        "eyebrow": "SILVESTER  ·  23:59:55",
+        "line1": "Das Bio-Labor in Sektor 7",
+        "line2": "war bereit zum Feiern."
+      },
+      {
+        "start": 6.35,
+        "end": 11.45,
+        "eyebrow": "00:00:00  ·  MITTERNACHT",
+        "line1": "Ein übermütiger Toast.",
+        "line2": "Ein verirrter goldener Tropfen."
+      },
+      {
+        "start": 12.35,
+        "end": 17.55,
+        "eyebrow": "PRICKELN + LABOR = MAGIE",
+        "line1": "Die Biomasse erwachte...",
+        "line2": "in bester Partylaune!"
+      },
+      {
+        "start": 18.35,
+        "end": 24.45,
+        "eyebrow": "AUS EINS WURDEN VIELE",
+        "line1": "Sperr sie hinter goldene Wände,",
+        "line2": "ehe sie den Raum übernimmt!"
+      }
+    ],
+    "title_card": {
+      "start": 25.1,
+      "end": 31.8,
+      "cta_start": 26.2,
+      "eyebrow": "FROHES NEUES JAHR",
+      "title": "BIOMASS",
+      "tagline": "BÄNDIGE DIE PARTY",
+      "cta": "ZUM START TIPPEN"
+    },
+    "skip": "Überspringen"
+  },
+  "fr-FR": {
+    "scenes": [
+      {
+        "start": 0.55,
+        "end": 5.55,
+        "eyebrow": "RÉVEILLON  ·  23:59:55",
+        "line1": "Le Bio-Labo du Secteur 7",
+        "line2": "était prêt pour la fête."
+      },
+      {
+        "start": 6.35,
+        "end": 11.45,
+        "eyebrow": "00:00:00  ·  MINUIT",
+        "line1": "Un toast imprudent.",
+        "line2": "Une goutte dorée égarée."
+      },
+      {
+        "start": 12.35,
+        "end": 17.55,
+        "eyebrow": "BULLES + SCIENCE = MAGIE",
+        "line1": "La biomasse s'est éveillée...",
+        "line2": "d'humeur festive !"
+      },
+      {
+        "start": 18.35,
+        "end": 24.45,
+        "eyebrow": "UNE GOUTTE, PUIS DES FOULES",
+        "line1": "Enferme-la sous des murs d'or",
+        "line2": "avant qu'elle n'envahisse tout !"
+      }
+    ],
+    "title_card": {
+      "start": 25.1,
+      "end": 31.8,
+      "cta_start": 26.2,
+      "eyebrow": "BONNE ANNÉE",
+      "title": "BIOMASS",
+      "tagline": "CONTENEZ LA FÊTE",
+      "cta": "TOUCHER POUR JOUER"
+    },
+    "skip": "Passer"
+  },
+  "it-IT": {
+    "scenes": [
+      {
+        "start": 0.55,
+        "end": 5.55,
+        "eyebrow": "CAPODANNO  ·  23:59:55",
+        "line1": "Il Bio-Lab del Settore 7",
+        "line2": "era pronto a festeggiare."
+      },
+      {
+        "start": 6.35,
+        "end": 11.45,
+        "eyebrow": "00:00:00  ·  MEZZANOTTE",
+        "line1": "Un brindisi azzardato.",
+        "line2": "Una goccia dorata ribelle."
+      },
+      {
+        "start": 12.35,
+        "end": 17.55,
+        "eyebrow": "BOLLICINE + SCIENZA = MAGIA",
+        "line1": "La biomassa si è svegliata...",
+        "line2": "in vena di festa!"
+      },
+      {
+        "start": 18.35,
+        "end": 24.45,
+        "eyebrow": "DA UNA GOCCIA A TANTE",
+        "line1": "Chiudila con muri dorati",
+        "line2": "prima che invada la sala!"
+      }
+    ],
+    "title_card": {
+      "start": 25.1,
+      "end": 31.8,
+      "cta_start": 26.2,
+      "eyebrow": "BUON ANNO",
+      "title": "BIOMASS",
+      "tagline": "CONTIENI LA FESTA",
+      "cta": "TOCCA PER GIOCARE"
+    },
+    "skip": "Salta"
+  },
+  "pt-BR": {
+    "scenes": [
+      {
+        "start": 0.55,
+        "end": 5.55,
+        "eyebrow": "RÉVEILLON  ·  23:59:55",
+        "line1": "O Bio-Lab do Setor 7",
+        "line2": "estava pronto para celebrar."
+      },
+      {
+        "start": 6.35,
+        "end": 11.45,
+        "eyebrow": "00:00:00  ·  MEIA-NOITE",
+        "line1": "Um brinde ousado.",
+        "line2": "Uma gota dourada fugitiva."
+      },
+      {
+        "start": 12.35,
+        "end": 17.55,
+        "eyebrow": "BOLHAS + CIÊNCIA = MAGIA",
+        "line1": "A biomassa acordou...",
+        "line2": "no clima de festa!"
+      },
+      {
+        "start": 18.35,
+        "end": 24.45,
+        "eyebrow": "UMA GOTA VIROU MULTIDÃO",
+        "line1": "Feche-a com muros dourados",
+        "line2": "antes que domine o salão!"
+      }
+    ],
+    "title_card": {
+      "start": 25.1,
+      "end": 31.8,
+      "cta_start": 26.2,
+      "eyebrow": "FELIZ ANO NOVO",
+      "title": "BIOMASS",
+      "tagline": "CONTENHA A CELEBRAÇÃO",
+      "cta": "TOQUE PARA JOGAR"
+    },
+    "skip": "Pular"
+  },
+  "ja-JP": {
+    "scenes": [
+      {
+        "start": 0.55,
+        "end": 5.55,
+        "eyebrow": "大晦日  ·  23:59:55",
+        "line1": "第7セクターのバイオラボは",
+        "line2": "新年を祝う準備万端だった。"
+      },
+      {
+        "start": 6.35,
+        "end": 11.45,
+        "eyebrow": "00:00:00  ·  新年",
+        "line1": "勢い余った乾杯。",
+        "line2": "一滴の黄金のしずく。"
+      },
+      {
+        "start": 12.35,
+        "end": 17.55,
+        "eyebrow": "泡 + 科学 = 魔法",
+        "line1": "バイオマスが目覚めた…",
+        "line2": "最高のお祭り気分で！"
+      },
+      {
+        "start": 18.35,
+        "end": 24.45,
+        "eyebrow": "一滴が次々と増殖",
+        "line1": "フロアを埋め尽くす前に",
+        "line2": "黄金の壁で閉じ込めろ！"
+      }
+    ],
+    "title_card": {
+      "start": 25.1,
+      "end": 31.8,
+      "cta_start": 26.2,
+      "eyebrow": "あけましておめでとう",
+      "title": "バイオマス",
+      "tagline": "祝祭を封じ込めろ",
+      "cta": "タップしてプレイ"
+    },
+    "skip": "スキップ"
+  },
+  "zh-CN": {
+    "scenes": [
+      {
+        "start": 0.55,
+        "end": 5.55,
+        "eyebrow": "跨年夜  ·  23:59:55",
+        "line1": "第7区生物实验室",
+        "line2": "已准备好迎接新年。"
+      },
+      {
+        "start": 6.35,
+        "end": 11.45,
+        "eyebrow": "00:00:00  ·  午夜",
+        "line1": "一次忘我的干杯。",
+        "line2": "一滴飞出的金色气泡。"
+      },
+      {
+        "start": 12.35,
+        "end": 17.55,
+        "eyebrow": "气泡 + 科学 = 魔法",
+        "line1": "生物质苏醒了……",
+        "line2": "还自带派对气氛！"
+      },
+      {
+        "start": 18.35,
+        "end": 24.45,
+        "eyebrow": "一滴化作千千万",
+        "line1": "在它占领整个大厅前",
+        "line2": "快用金色高墙围住它！"
+      }
+    ],
+    "title_card": {
+      "start": 25.1,
+      "end": 31.8,
+      "cta_start": 26.2,
+      "eyebrow": "新年快乐",
+      "title": "生物质",
+      "tagline": "封锁这场狂欢",
+      "cta": "点击开始"
+    },
+    "skip": "跳过"
+  },
+  "ko-KR": {
+    "scenes": [
+      {
+        "start": 0.55,
+        "end": 5.55,
+        "eyebrow": "새해 전야  ·  23:59:55",
+        "line1": "7구역 바이오 연구소는",
+        "line2": "새해를 맞을 준비를 마쳤다."
+      },
+      {
+        "start": 6.35,
+        "end": 11.45,
+        "eyebrow": "00:00:00  ·  자정",
+        "line1": "들뜬 건배 한 번.",
+        "line2": "길 잃은 황금 방울 하나."
+      },
+      {
+        "start": 12.35,
+        "end": 17.55,
+        "eyebrow": "기포 + 과학 = 마법",
+        "line1": "바이오매스가 깨어났다...",
+        "line2": "신나는 파티 기분으로!"
+      },
+      {
+        "start": 18.35,
+        "end": 24.45,
+        "eyebrow": "한 방울이 수없이 번졌다",
+        "line1": "바닥을 채우기 전에",
+        "line2": "황금 벽으로 봉쇄하라!"
+      }
+    ],
+    "title_card": {
+      "start": 25.1,
+      "end": 31.8,
+      "cta_start": 26.2,
+      "eyebrow": "새해 복 많이 받으세요",
+      "title": "바이오매스",
+      "tagline": "축제를 봉쇄하라",
+      "cta": "탭하여 플레이"
+    },
+    "skip": "건너뛰기"
+  }
+}
