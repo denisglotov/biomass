@@ -76,7 +76,7 @@ fi
 
 echo "==> Packaging Android App Bundle (.aab)..."
 rm -rf "$TMP_DIR"
-mkdir -p "$TMP_DIR/bundle_root/manifest" "$TMP_DIR/bundle_root/dex" "$TMP_DIR/r8_out" "$TMP_DIR/symbols" "$APK_OUT_DIR"
+mkdir -p "$TMP_DIR/bundle_root/manifest" "$TMP_DIR/bundle_root/dex" "$TMP_DIR/r8_out" "$TMP_DIR/symbols" "$TMP_DIR/apk_stage" "$APK_OUT_DIR"
 
 METADATA_ARGS=()
 
@@ -96,15 +96,18 @@ python3 "${PROJECT_ROOT}/scripts/patch-android-intro.py" "$BIN_DIR"
 # 2. Run R8 optimizer on Java class files (shrinking, optimization & obfuscation)
 if [ -n "$R8_CMD" ] && [ -f "$PROGUARD_RULES" ] && [ -d "$BIN_DIR/build/obj" ]; then
   echo "==> Running R8 code optimizer & shrinker..."
-  CLASS_FILES=$(find "$BIN_DIR/build/obj" -name "*.class")
-  
+  CLASS_FILES=()
+  while IFS= read -r -d '' f; do
+    CLASS_FILES+=("$f")
+  done < <(find "$BIN_DIR/build/obj" -name "*.class" -print0 | sort -z)
+
   $R8_CMD --release \
     --min-api 23 \
     --lib "$ANDROID_JAR" \
     --pg-conf "$PROGUARD_RULES" \
     --pg-map-output "$APK_OUT_DIR/mapping.txt" \
     --output "$TMP_DIR/r8_out" \
-    $CLASS_FILES
+    "${CLASS_FILES[@]}"
 
   cp "$TMP_DIR/r8_out/classes.dex" "$TMP_DIR/bundle_root/dex/classes.dex"
   METADATA_ARGS+=(--metadata-file="com.android.tools.build.obfuscation/proguard.map:$APK_OUT_DIR/mapping.txt")
@@ -118,9 +121,34 @@ fi
 unzip -q "$TMP_DIR/base_linked.apk" -d "$TMP_DIR/bundle_root/"
 mv "$TMP_DIR/bundle_root/AndroidManifest.xml" "$TMP_DIR/bundle_root/manifest/"
 
-# 4. Process native libraries and extract DWARF debug symbols
+# 4. Process native libraries, verify 16 KB ELF alignment, and extract DWARF debug symbols
+READELF=""
+if [ -n "$LLVM_BIN" ] && [ -x "${LLVM_BIN}/llvm-readelf" ]; then
+  READELF="${LLVM_BIN}/llvm-readelf"
+elif command -v llvm-readelf &>/dev/null; then
+  READELF="llvm-readelf"
+fi
+
 if [ -d "$BIN_DIR/lib" ]; then
   cp -R "$BIN_DIR/lib" "$TMP_DIR/bundle_root/"
+
+  for abi_dir in "$TMP_DIR/bundle_root/lib/"*; do
+    if [ -d "$abi_dir" ]; then
+      for so_file in "$abi_dir/"*.so; do
+        if [ -f "$so_file" ] && [ -n "$READELF" ]; then
+          if ! python3 -c '
+import subprocess, sys
+out = subprocess.check_output([sys.argv[1], "-l", sys.argv[2]], text=True)
+loads = [line.split()[-1] for line in out.splitlines() if line.strip().startswith("LOAD")]
+sys.exit(0 if loads and all(int(a, 16) >= 0x4000 for a in loads) else 1)
+' "$READELF" "$so_file"; then
+            echo "Error: $so_file is not 16 KB ELF page-aligned." >&2
+            exit 1
+          fi
+        fi
+      done
+    fi
+  done
 
   if [ -n "$OBJCOPY" ] && [ -n "$STRIP" ]; then
     echo "==> Extracting native debug symbols and stripping release binaries..."
@@ -151,16 +179,48 @@ if [ -d "$BIN_DIR/lib" ]; then
   fi
 fi
 
-# 5. Zip module structure and build final AAB using bundletool
+# 5. Write BundleConfig.json (keep .mp4 uncompressed for openFd; 16 KB native lib alignment)
+cat > "$TMP_DIR/BundleConfig.json" << 'EOF'
+{
+  "compression": {
+    "uncompressedGlob": ["assets/**/*.mp4"]
+  },
+  "optimizations": {
+    "uncompressNativeLibraries": {
+      "enabled": true,
+      "alignment": "PAGE_ALIGNMENT_16K"
+    }
+  }
+}
+EOF
+
+# 6. Zip module structure and build final AAB using bundletool
 (cd "$TMP_DIR/bundle_root" && zip -q -r "$TMP_DIR/base.zip" .)
 rm -f "$APK_OUT_DIR/biomass.aab"
 bundletool build-bundle \
   --overwrite \
   --modules="$TMP_DIR/base.zip" \
+  --config="$TMP_DIR/BundleConfig.json" \
   --output="$APK_OUT_DIR/biomass.aab" \
   "${METADATA_ARGS[@]}"
+
+# 7. Rebuild matching patched/stripped/aligned release APK alongside the AAB
+"$AAPT2" link -0 mp4 -o "$TMP_DIR/biomass_unaligned.apk" \
+  -I "$ANDROID_JAR" \
+  --manifest "$BIN_DIR/AndroidManifest.xml" \
+  "$TMP_DIR/compiled_res.zip" -A assets
+cp "$TMP_DIR/bundle_root/dex/classes.dex" "$TMP_DIR/apk_stage/classes.dex"
+if [ -d "$TMP_DIR/bundle_root/lib" ]; then
+  cp -R "$TMP_DIR/bundle_root/lib" "$TMP_DIR/apk_stage/lib"
+  (cd "$TMP_DIR/apk_stage" && zip -q -u "$TMP_DIR/biomass_unaligned.apk" classes.dex && zip -q -r -0 -u "$TMP_DIR/biomass_unaligned.apk" lib)
+else
+  (cd "$TMP_DIR/apk_stage" && zip -q -u "$TMP_DIR/biomass_unaligned.apk" classes.dex)
+fi
+rm -f "$APK_OUT_DIR/biomass.apk"
+"${BUILD_TOOLS_DIR}/zipalign" -f -P 16 4 "$TMP_DIR/biomass_unaligned.apk" "$APK_OUT_DIR/biomass.apk"
 
 # Cleanup temporary files
 rm -rf "$TMP_DIR"
 
 echo "==> Successfully created AAB: $APK_OUT_DIR/biomass.aab"
+echo "==> Successfully created APK: $APK_OUT_DIR/biomass.apk"

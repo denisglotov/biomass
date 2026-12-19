@@ -3,14 +3,9 @@ fn get_save_file_paths() -> Vec<std::path::PathBuf> {
     let mut paths = Vec::new();
 
     #[cfg(target_os = "android")]
-    {
-        let android_files = std::path::PathBuf::from("/data/data/org.dymka.biomass/files");
-        if std::fs::create_dir_all(&android_files).is_ok() {
-            paths.push(android_files.join("biomass_save.txt"));
-        }
-        paths.push(std::path::PathBuf::from(
-            "/data/data/org.dymka.biomass/biomass_save.txt",
-        ));
+    if let Some(android_files) = crate::android::files_dir() {
+        let _ = std::fs::create_dir_all(&android_files);
+        paths.push(android_files.join("biomass_save.txt"));
     }
 
     let home = std::env::var("HOME")

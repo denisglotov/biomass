@@ -1,19 +1,27 @@
 package __PACKAGE__;
 
 import android.app.Activity;
+import android.app.UiModeManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.res.AssetFileDescriptor;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.DisplayMetrics;
 import android.util.TypedValue;
+import android.view.DisplayCutout;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.Surface;
@@ -56,6 +64,9 @@ public class IntroActivity extends Activity implements TextureView.SurfaceTextur
     private MediaPlayer mediaPlayer;
     private Surface videoSurface;
     private AssetFileDescriptor afd;
+    private AudioManager audioManager;
+    private Object audioFocusRequest;
+    private Object backCallbackHandle;
 
     private TextView eyebrowView;
     private LinearLayout captionBox;
@@ -64,6 +75,7 @@ public class IntroActivity extends Activity implements TextureView.SurfaceTextur
     private LinearLayout titleTopBox;
     private LinearLayout titleBottomBox;
     private TextView ctaView;
+    private TextView skipView;
 
     private JSONArray scenesJson;
     private JSONObject titleCardJson;
@@ -74,12 +86,14 @@ public class IntroActivity extends Activity implements TextureView.SurfaceTextur
     private int videoWidth = 720;
     private int videoHeight = 1280;
     private int resumePositionMs = 0;
+    private boolean isTv = false;
     private boolean launchedGame = false;
+    private boolean exiting = false;
 
     private final Runnable tickRunnable = new Runnable() {
         @Override
         public void run() {
-            if (launchedGame) {
+            if (launchedGame || exiting) {
                 return;
             }
             updateOverlays();
@@ -87,13 +101,117 @@ public class IntroActivity extends Activity implements TextureView.SurfaceTextur
         }
     };
 
+    private static final class Api26Audio {
+        static Object requestFocus(AudioManager am, AudioManager.OnAudioFocusChangeListener listener) {
+            AudioAttributes attrs = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                    .build();
+            AudioFocusRequest req = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                    .setAudioAttributes(attrs)
+                    .setOnAudioFocusChangeListener(listener)
+                    .build();
+            am.requestAudioFocus(req);
+            return req;
+        }
+
+        static void abandonFocus(AudioManager am, Object req) {
+            am.abandonAudioFocusRequest((AudioFocusRequest) req);
+        }
+    }
+
+    private static final class Api28Cutout {
+        static void enableShortEdges(Window window) {
+            WindowManager.LayoutParams lp = window.getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            window.setAttributes(lp);
+        }
+
+        static int[] getCutoutInsets(WindowInsets insets) {
+            DisplayCutout cutout = insets.getDisplayCutout();
+            if (cutout == null) {
+                return new int[]{0, 0, 0, 0};
+            }
+            return new int[]{
+                    cutout.getSafeInsetLeft(),
+                    cutout.getSafeInsetTop(),
+                    cutout.getSafeInsetRight(),
+                    cutout.getSafeInsetBottom()
+            };
+        }
+    }
+
+    private static final class Api33Back {
+        static Object register(final IntroActivity activity) {
+            android.window.OnBackInvokedCallback cb = new android.window.OnBackInvokedCallback() {
+                @Override
+                public void onBackInvoked() {
+                    activity.exitApp();
+                }
+            };
+            activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb
+            );
+            return cb;
+        }
+
+        static void unregister(final IntroActivity activity, Object handle) {
+            activity.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(
+                    (android.window.OnBackInvokedCallback) handle
+            );
+        }
+    }
+
+    private static final class Api34Transition {
+        static void applyFade(Activity activity) {
+            activity.overrideActivityTransition(
+                    Activity.OVERRIDE_TRANSITION_CLOSE,
+                    android.R.anim.fade_in,
+                    android.R.anim.fade_out
+            );
+        }
+    }
+
+    private final AudioManager.OnAudioFocusChangeListener audioFocusListener =
+            new AudioManager.OnAudioFocusChangeListener() {
+                @Override
+                public void onAudioFocusChange(int focusChange) {
+                    if (mediaPlayer == null) {
+                        return;
+                    }
+                    try {
+                        if (focusChange == AudioManager.AUDIOFOCUS_LOSS
+                                || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                            mediaPlayer.setVolume(0f, 0f);
+                        } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+                            mediaPlayer.setVolume(0.25f, 0.25f);
+                        } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
+                            mediaPlayer.setVolume(1f, 1f);
+                        }
+                    } catch (IllegalStateException ignored) {
+                    }
+                }
+            };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 28) {
+            Api28Cutout.enableShortEdges(getWindow());
+        }
         hideSystemBars();
+
+        UiModeManager uiModeManager = (UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
+        isTv = uiModeManager != null
+                && uiModeManager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+        audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            backCallbackHandle = Api33Back.register(this);
+        }
 
         loadLocalizedCaptions();
         buildLayout();
@@ -168,6 +286,59 @@ public class IntroActivity extends Activity implements TextureView.SurfaceTextur
         return gd;
     }
 
+    private void applyFocusStyle(final TextView view, final float baseStrokeDp, final int baseStrokeColor) {
+        view.setFocusable(true);
+        view.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View v, boolean hasFocus) {
+                if (hasFocus) {
+                    view.setBackground(pillBackground(baseStrokeDp + 1.5f, EMERALD_GLOW));
+                } else {
+                    view.setBackground(pillBackground(baseStrokeDp, baseStrokeColor));
+                }
+            }
+        });
+    }
+
+    private void applySafeMargins(int leftInset, int topInset, int rightInset, int bottomInset) {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int tvPadX = isTv ? Math.round(dm.widthPixels * 0.05f) : 0;
+        int tvPadY = isTv ? Math.round(dm.heightPixels * 0.05f) : 0;
+        int safeLeft = Math.max(leftInset, tvPadX);
+        int safeTop = Math.max(topInset, tvPadY);
+        int safeRight = Math.max(rightInset, tvPadX);
+        int safeBottom = Math.max(bottomInset, tvPadY);
+
+        FrameLayout.LayoutParams eyeLp = (FrameLayout.LayoutParams) eyebrowView.getLayoutParams();
+        eyeLp.topMargin = safeTop + dp(76);
+        eyeLp.leftMargin = safeLeft + dp(16);
+        eyeLp.rightMargin = safeRight + dp(16);
+        eyebrowView.setLayoutParams(eyeLp);
+
+        FrameLayout.LayoutParams capLp = (FrameLayout.LayoutParams) captionBox.getLayoutParams();
+        capLp.bottomMargin = safeBottom + dp(48);
+        capLp.leftMargin = safeLeft;
+        capLp.rightMargin = safeRight;
+        captionBox.setLayoutParams(capLp);
+
+        FrameLayout.LayoutParams ttLp = (FrameLayout.LayoutParams) titleTopBox.getLayoutParams();
+        ttLp.topMargin = safeTop + dp(82);
+        ttLp.leftMargin = safeLeft + dp(16);
+        ttLp.rightMargin = safeRight + dp(16);
+        titleTopBox.setLayoutParams(ttLp);
+
+        FrameLayout.LayoutParams tbLp = (FrameLayout.LayoutParams) titleBottomBox.getLayoutParams();
+        tbLp.bottomMargin = safeBottom + dp(52);
+        tbLp.leftMargin = safeLeft + dp(16);
+        tbLp.rightMargin = safeRight + dp(16);
+        titleBottomBox.setLayoutParams(tbLp);
+
+        FrameLayout.LayoutParams skipLp = (FrameLayout.LayoutParams) skipView.getLayoutParams();
+        skipLp.topMargin = safeTop + dp(24);
+        skipLp.rightMargin = safeRight + dp(16);
+        skipView.setLayoutParams(skipLp);
+    }
+
     private void buildLayout() {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(MIDNIGHT_BG);
@@ -183,20 +354,18 @@ public class IntroActivity extends Activity implements TextureView.SurfaceTextur
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{Color.argb(205, 11, 17, 36), Color.TRANSPARENT}
         ));
-        FrameLayout.LayoutParams topScrimLp = new FrameLayout.LayoutParams(
+        root.addView(topScrim, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, dp(200), Gravity.TOP
-        );
-        root.addView(topScrim, topScrimLp);
+        ));
 
         View botScrim = new View(this);
         botScrim.setBackground(new GradientDrawable(
                 GradientDrawable.Orientation.BOTTOM_TOP,
                 new int[]{Color.argb(220, 11, 17, 36), Color.TRANSPARENT}
         ));
-        FrameLayout.LayoutParams botScrimLp = new FrameLayout.LayoutParams(
+        root.addView(botScrim, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, dp(210), Gravity.BOTTOM
-        );
-        root.addView(botScrim, botScrimLp);
+        ));
 
         // Scene eyebrow pill
         eyebrowView = new TextView(this);
@@ -207,12 +376,10 @@ public class IntroActivity extends Activity implements TextureView.SurfaceTextur
         eyebrowView.setBackground(pillBackground(1.5f, Color.argb(215, 255, 212, 102)));
         eyebrowView.setAlpha(0f);
         eyebrowView.setGravity(Gravity.CENTER);
-        FrameLayout.LayoutParams eyeLp = new FrameLayout.LayoutParams(
+        root.addView(eyebrowView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL
-        );
-        eyeLp.topMargin = dp(76);
-        root.addView(eyebrowView, eyeLp);
+        ));
 
         // Scene subtitle lines
         captionBox = new LinearLayout(this);
@@ -243,12 +410,10 @@ public class IntroActivity extends Activity implements TextureView.SurfaceTextur
         ruleLp.topMargin = dp(12);
         captionBox.addView(rule, ruleLp);
 
-        FrameLayout.LayoutParams capLp = new FrameLayout.LayoutParams(
+        root.addView(captionBox, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
-        );
-        capLp.bottomMargin = dp(48);
-        root.addView(captionBox, capLp);
+        ));
 
         // Title card top lockup
         titleTopBox = new LinearLayout(this);
@@ -260,6 +425,7 @@ public class IntroActivity extends Activity implements TextureView.SurfaceTextur
         tcEye.setTextColor(CHAMPAGNE_GOLD);
         tcEye.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         tcEye.setTypeface(Typeface.DEFAULT_BOLD);
+        tcEye.setGravity(Gravity.CENTER);
         tcEye.setShadowLayer(8f, 0f, 2f, Color.argb(220, 4, 8, 20));
         titleTopBox.addView(tcEye);
 
@@ -267,15 +433,14 @@ public class IntroActivity extends Activity implements TextureView.SurfaceTextur
         tcTitle.setTextColor(EMERALD_TITLE);
         tcTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 44);
         tcTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        tcTitle.setGravity(Gravity.CENTER);
         tcTitle.setShadowLayer(22f, 0f, 2f, EMERALD_GLOW);
         titleTopBox.addView(tcTitle);
 
-        FrameLayout.LayoutParams ttLp = new FrameLayout.LayoutParams(
+        root.addView(titleTopBox, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL
-        );
-        ttLp.topMargin = dp(82);
-        root.addView(titleTopBox, ttLp);
+        ));
 
         // Title card bottom lockup (tagline + CTA button)
         titleBottomBox = new LinearLayout(this);
@@ -308,14 +473,13 @@ public class IntroActivity extends Activity implements TextureView.SurfaceTextur
                 launchMainActivity();
             }
         });
+        applyFocusStyle(ctaView, 2f, CHAMPAGNE_GOLD);
         titleBottomBox.addView(ctaView);
 
-        FrameLayout.LayoutParams tbLp = new FrameLayout.LayoutParams(
+        root.addView(titleBottomBox, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
-        );
-        tbLp.bottomMargin = dp(52);
-        root.addView(titleBottomBox, tbLp);
+        ));
 
         if (titleCardJson != null) {
             tcEye.setText("★ " + titleCardJson.optString("eyebrow", "") + " ★");
@@ -325,26 +489,37 @@ public class IntroActivity extends Activity implements TextureView.SurfaceTextur
         }
 
         // Top-right Skip pill
-        TextView skipView = new TextView(this);
+        skipView = new TextView(this);
         skipView.setText(skipLabel);
         skipView.setTextColor(CHAMPAGNE_GOLD);
         skipView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         skipView.setTypeface(Typeface.DEFAULT_BOLD);
         skipView.setPadding(dp(16), dp(7), dp(16), dp(7));
-        skipView.setBackground(pillBackground(1.5f, Color.argb(195, 255, 212, 102)));
+        int skipStroke = Color.argb(195, 255, 212, 102);
+        skipView.setBackground(pillBackground(1.5f, skipStroke));
         skipView.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 launchMainActivity();
             }
         });
-        FrameLayout.LayoutParams skipLp = new FrameLayout.LayoutParams(
+        applyFocusStyle(skipView, 1.5f, skipStroke);
+        root.addView(skipView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.END
-        );
-        skipLp.topMargin = dp(24);
-        skipLp.rightMargin = dp(16);
-        root.addView(skipView, skipLp);
+        ));
+
+        applySafeMargins(0, 0, 0, 0);
+        if (Build.VERSION.SDK_INT >= 28) {
+            root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                @Override
+                public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                    int[] cutout = Api28Cutout.getCutoutInsets(insets);
+                    applySafeMargins(cutout[0], cutout[1], cutout[2], cutout[3]);
+                    return insets;
+                }
+            });
+        }
 
         setContentView(root);
     }
@@ -417,6 +592,33 @@ public class IntroActivity extends Activity implements TextureView.SurfaceTextur
         }
     }
 
+    @SuppressWarnings("deprecation")
+    private void requestAudioFocus() {
+        if (audioManager == null) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 26) {
+            audioFocusRequest = Api26Audio.requestFocus(audioManager, audioFocusListener);
+        } else {
+            audioManager.requestAudioFocus(
+                    audioFocusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+            );
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void abandonAudioFocus() {
+        if (audioManager == null) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 26 && audioFocusRequest != null) {
+            Api26Audio.abandonFocus(audioManager, audioFocusRequest);
+            audioFocusRequest = null;
+        } else if (Build.VERSION.SDK_INT < 26) {
+            audioManager.abandonAudioFocus(audioFocusListener);
+        }
+    }
+
     private void startPlayback(SurfaceTexture surfaceTexture) {
         releasePlayer();
         try {
@@ -436,9 +638,13 @@ public class IntroActivity extends Activity implements TextureView.SurfaceTextur
             mediaPlayer.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
                 @Override
                 public void onPrepared(MediaPlayer mp) {
+                    if (launchedGame || exiting) {
+                        return;
+                    }
                     if (resumePositionMs > 0) {
                         mp.seekTo(resumePositionMs);
                     }
+                    requestAudioFocus();
                     mp.start();
                     uiHandler.post(tickRunnable);
                 }
@@ -474,6 +680,7 @@ public class IntroActivity extends Activity implements TextureView.SurfaceTextur
             }
             mediaPlayer = null;
         }
+        abandonAudioFocus();
         if (videoSurface != null) {
             videoSurface.release();
             videoSurface = null;
@@ -487,15 +694,29 @@ public class IntroActivity extends Activity implements TextureView.SurfaceTextur
         }
     }
 
+    @SuppressWarnings("deprecation")
     private void launchMainActivity() {
-        if (launchedGame) {
+        if (launchedGame || exiting) {
             return;
         }
         launchedGame = true;
         releasePlayer();
         Intent intent = new Intent(this, MainActivity.class);
         startActivity(intent);
-        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+        if (Build.VERSION.SDK_INT >= 34) {
+            Api34Transition.applyFade(this);
+        } else {
+            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+        }
+        finish();
+    }
+
+    private void exitApp() {
+        if (launchedGame || exiting) {
+            return;
+        }
+        exiting = true;
+        releasePlayer();
         finish();
     }
 
@@ -530,24 +751,34 @@ public class IntroActivity extends Activity implements TextureView.SurfaceTextur
     @Override
     protected void onResume() {
         super.onResume();
-        if (!launchedGame && textureView != null && textureView.isAvailable()) {
+        if (!launchedGame && !exiting && textureView != null && textureView.isAvailable()) {
             startPlayback(textureView.getSurfaceTexture());
         }
     }
 
     @Override
     protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33 && backCallbackHandle != null) {
+            Api33Back.unregister(this, backCallbackHandle);
+            backCallbackHandle = null;
+        }
         releasePlayer();
         super.onDestroy();
     }
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_BACK
+                || keyCode == KeyEvent.KEYCODE_ESCAPE
+                || keyCode == KeyEvent.KEYCODE_BUTTON_B) {
+            exitApp();
+            return true;
+        }
         if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
                 || keyCode == KeyEvent.KEYCODE_ENTER
                 || keyCode == KeyEvent.KEYCODE_SPACE
-                || keyCode == KeyEvent.KEYCODE_BACK
-                || keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                || keyCode == KeyEvent.KEYCODE_BUTTON_A
+                || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
             launchMainActivity();
             return true;
         }

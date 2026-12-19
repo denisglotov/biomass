@@ -53,10 +53,10 @@ if [ -f "${DEBUG_BIN_DIR}/AndroidManifest.xml" ]; then
 
   (cd "$DEBUG_BIN_DIR" && zip -q -u "$TMP_DIR/unaligned.apk" classes.dex)
   if [ -d "${DEBUG_BIN_DIR}/lib" ]; then
-    (cd "$DEBUG_BIN_DIR" && zip -q -r -u "$TMP_DIR/unaligned.apk" lib)
+    (cd "$DEBUG_BIN_DIR" && zip -q -r -0 -u "$TMP_DIR/unaligned.apk" lib)
   fi
 
-  "${BUILD_TOOLS_DIR}/zipalign" -f -p 4 "$TMP_DIR/unaligned.apk" "$TMP_DIR/aligned.apk"
+  "${BUILD_TOOLS_DIR}/zipalign" -f -P 16 4 "$TMP_DIR/unaligned.apk" "$TMP_DIR/aligned.apk"
 
   DEBUG_KEYSTORE="${HOME}/.android/debug.keystore"
   if [ ! -f "$DEBUG_KEYSTORE" ]; then

@@ -157,8 +157,6 @@ fn query_android_jni_locale() -> Option<String> {
         let call_static_object_method = (**env).CallStaticObjectMethod?;
         let get_method_id = (**env).GetMethodID?;
         let call_object_method = (**env).CallObjectMethod?;
-        let get_string_utf_chars = (**env).GetStringUTFChars?;
-        let release_string_utf_chars = (**env).ReleaseStringUTFChars?;
 
         let locale_class_name = std::ffi::CString::new("java/util/Locale").ok()?;
         let locale_class = find_class(env, locale_class_name.as_ptr());
@@ -200,21 +198,7 @@ fn query_android_jni_locale() -> Option<String> {
             return None;
         }
 
-        let cstr_ptr = get_string_utf_chars(env, jstr as _, std::ptr::null_mut());
-        if cstr_ptr.is_null() {
-            return None;
-        }
-
-        let result = std::ffi::CStr::from_ptr(cstr_ptr)
-            .to_str()
-            .ok()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_string);
-
-        release_string_utf_chars(env, jstr as _, cstr_ptr);
-
-        result
+        crate::android::jstring_to_string(env, jstr)
     }
 }
 

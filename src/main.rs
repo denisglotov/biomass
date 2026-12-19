@@ -1,3 +1,5 @@
+#[cfg(target_os = "android")]
+mod android;
 mod audio;
 mod game;
 mod ui;
@@ -30,9 +32,11 @@ async fn main() {
         let dt = get_frame_time();
 
         // 1. Update Game State (animations, turn phases, isolation checks)
-        let state_sound = state.update(dt);
-        if let Some(snd) = state_sound {
-            sound_manager.play(snd);
+        if !hud.is_paused {
+            let state_sound = state.update(dt);
+            if let Some(snd) = state_sound {
+                sound_manager.play(snd);
+            }
         }
 
         // 2. Draw HUD & Handle Input

@@ -295,13 +295,18 @@ impl Hud {
             tex.set_filter(FilterMode::Linear);
         }
 
+        #[cfg(target_os = "android")]
+        let tv_mode = crate::android::is_tv_device();
+        #[cfg(not(target_os = "android"))]
+        let tv_mode = false;
+
         Self {
             font,
             stone_textures,
             hovered_edge: None,
             suppressed_hover_edge: None,
             selected_edge: None,
-            tv_mode: false,
+            tv_mode,
             is_paused: false,
             pause_selected_button: 0,
             modal_selected_button: 1,
@@ -341,6 +346,24 @@ impl Hud {
 
     pub fn measure_text_str(&self, text: &str, font_size: f32) -> TextDimensions {
         measure_text(text, self.font.as_ref(), font_size as u16, 1.0)
+    }
+
+    fn draw_centered_fitted_text(
+        &self,
+        text: &str,
+        center_x: f32,
+        y: f32,
+        max_w: f32,
+        font_size: f32,
+        color: Color,
+    ) {
+        let mut size = font_size;
+        let mut dim = self.measure_text_str(text, size);
+        if dim.width > max_w && dim.width > 0.0 {
+            size *= max_w / dim.width;
+            dim = self.measure_text_str(text, size);
+        }
+        self.draw_text_str(text, center_x - dim.width / 2.0, y, size, color);
     }
 
     pub fn spawn_burst(&mut self, x: f32, y: f32, color: Color, count: usize, sparkle: bool) {
@@ -711,9 +734,17 @@ impl Hud {
         let back_pressed =
             is_key_pressed(KeyCode::Escape) || is_key_pressed(KeyCode::P) || tv_back_pressed;
 
-        if up_pressed || down_pressed || left_pressed || right_pressed || tv_back_pressed {
+        let was_tv_mode = self.tv_mode;
+        if up_pressed
+            || down_pressed
+            || left_pressed
+            || right_pressed
+            || action_pressed
+            || tv_back_pressed
+        {
             self.tv_mode = true;
         }
+        let action_for_input = action_pressed && was_tv_mode;
 
         let mouse_pos = mouse_position();
         let mouse_moved = (mouse_pos.0 - self.last_mouse_pos.0).abs() > 20.0
@@ -727,8 +758,8 @@ impl Hud {
             self.tv_mode = false;
         }
 
-        // Toggle pause on back button during active player turn
-        let back_toggled_pause = if state.phase == GamePhase::PlayerTurn && back_pressed {
+        // Toggle pause on back button across all phases
+        let back_toggled_pause = if back_pressed {
             self.is_paused = !self.is_paused;
             sound_trigger = Some(SoundTrigger::ButtonClick);
             true
@@ -862,7 +893,7 @@ impl Hud {
             viewport_w,
             viewport_h,
             scale,
-            action_pressed,
+            action_for_input,
         );
         if grid_sound.is_some() {
             sound_trigger = grid_sound;
@@ -877,7 +908,7 @@ impl Hud {
                 scale,
                 up_pressed,
                 down_pressed,
-                action_pressed,
+                action_for_input,
                 back_pressed && !back_toggled_pause,
             );
             if pause_sound.is_some() {
@@ -895,7 +926,7 @@ impl Hud {
                 scale,
                 left_pressed,
                 right_pressed,
-                action_pressed,
+                action_for_input,
             );
             if modal_sound.is_some() {
                 sound_trigger = modal_sound;
@@ -1265,7 +1296,9 @@ impl Hud {
                         self.is_paused = false;
                     }
                     2 => {
-                        #[cfg(not(target_arch = "wasm32"))]
+                        #[cfg(target_os = "android")]
+                        crate::android::finish_activity();
+                        #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
                         std::process::exit(0);
                         #[cfg(target_arch = "wasm32")]
                         {
@@ -2264,44 +2297,40 @@ impl Hud {
         } else {
             &state.locales.modal.containment_breached
         };
-        let mut title_size = if is_congrats {
+        let title_size = if is_congrats {
             26.0 * scale
         } else {
             24.0 * scale
         };
-        let mut title_dim = self.measure_text_str(title, title_size);
-        if title_dim.width > card_w - 20.0 * scale {
-            title_size *= (card_w - 20.0 * scale) / title_dim.width;
-            title_dim = self.measure_text_str(title, title_size);
-        }
-        let title_x = card_x + (card_w - title_dim.width) / 2.0;
         let title_color = if is_congrats {
             Color::from_rgba(255, 215, 0, 255)
         } else {
             border_color
         };
-        self.draw_text_str(
+        let card_center_x = card_x + card_w / 2.0;
+        let text_max_w = card_w - 20.0 * scale;
+        self.draw_centered_fitted_text(
             title,
-            title_x,
+            card_center_x,
             card_y + 42.0 * scale,
+            text_max_w,
             title_size,
             title_color,
         );
 
         if is_congrats {
-            let banner = &state.locales.modal.all_sectors_contained;
-            let banner_dim = self.measure_text_str(banner, 16.0 * scale);
-            self.draw_text_str(
-                banner,
-                card_x + (card_w - banner_dim.width) / 2.0,
+            self.draw_centered_fitted_text(
+                &state.locales.modal.all_sectors_contained,
+                card_center_x,
                 card_y + 70.0 * scale,
+                text_max_w,
                 16.0 * scale,
                 Color::from_rgba(0, 230, 118, 255),
             );
 
             let stars_str = star_rating_str(state.star_rating);
             let star_dim = self.measure_text_str(stars_str, 32.0 * scale);
-            let star_x = card_x + (card_w - star_dim.width) / 2.0;
+            let star_x = card_center_x - star_dim.width / 2.0;
             let star_y = card_y + 112.0 * scale;
             self.draw_text_str(stars_str, star_x, star_y, 32.0 * scale, CHAMPAGNE_GOLD);
             let tw = (t * 4.0).sin() * 0.5 + 0.5;
@@ -2318,28 +2347,27 @@ impl Hud {
                 .locales
                 .modal
                 .format_facility_secured(state.turn_number);
-            let msg_dim = self.measure_text_str(&msg, 15.0 * scale);
-            self.draw_text_str(
+            self.draw_centered_fitted_text(
                 &msg,
-                card_x + (card_w - msg_dim.width) / 2.0,
+                card_center_x,
                 card_y + 155.0 * scale,
+                text_max_w,
                 15.0 * scale,
                 WHITE,
             );
 
-            let msg2 = &state.locales.modal.all_threats_neutralized;
-            let msg2_dim = self.measure_text_str(msg2, 14.0 * scale);
-            self.draw_text_str(
-                msg2,
-                card_x + (card_w - msg2_dim.width) / 2.0,
+            self.draw_centered_fitted_text(
+                &state.locales.modal.all_threats_neutralized,
+                card_center_x,
                 card_y + 180.0 * scale,
+                text_max_w,
                 14.0 * scale,
                 Color::from_rgba(148, 163, 184, 255),
             );
         } else if is_win {
             let stars_str = star_rating_str(state.star_rating);
             let star_dim = self.measure_text_str(stars_str, 32.0 * scale);
-            let star_x = card_x + (card_w - star_dim.width) / 2.0;
+            let star_x = card_center_x - star_dim.width / 2.0;
             let star_y = card_y + 90.0 * scale;
             self.draw_text_str(stars_str, star_x, star_y, 32.0 * scale, CHAMPAGNE_GOLD);
             let tw = (t * 4.0).sin() * 0.5 + 0.5;
@@ -2353,21 +2381,20 @@ impl Hud {
             );
 
             let msg = state.locales.modal.format_sector_cleared(state.turn_number);
-            let msg_dim = self.measure_text_str(&msg, 16.0 * scale);
-            self.draw_text_str(
+            self.draw_centered_fitted_text(
                 &msg,
-                card_x + (card_w - msg_dim.width) / 2.0,
+                card_center_x,
                 card_y + 135.0 * scale,
+                text_max_w,
                 16.0 * scale,
                 WHITE,
             );
         } else {
-            let msg = &state.locales.modal.defeat_reason;
-            let msg_dim = self.measure_text_str(msg, 15.0 * scale);
-            self.draw_text_str(
-                msg,
-                card_x + (card_w - msg_dim.width) / 2.0,
+            self.draw_centered_fitted_text(
+                &state.locales.modal.defeat_reason,
+                card_center_x,
                 card_y + 115.0 * scale,
+                text_max_w,
                 15.0 * scale,
                 Color::from_rgba(226, 232, 240, 255),
             );

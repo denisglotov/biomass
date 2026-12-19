@@ -30,6 +30,7 @@ build_targets = ["aarch64-linux-android"]
 [package.metadata.android.application_attributes]
 "android:localeConfig" = "@xml/locales_config"
 "android:banner" = "@drawable/tv_banner"
+"android:extractNativeLibs" = "false"
 
 [[package.metadata.android.feature]]
 name = "android.software.leanback"
