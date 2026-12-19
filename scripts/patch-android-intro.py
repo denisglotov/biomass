@@ -248,7 +248,7 @@ def compile_activities(
 
     class_files = sorted(glob.glob(os.path.join(obj_dir, "**", "*.class"), recursive=True))
     subprocess.run(
-        [d8_cmd, "--min-api", "23", "--lib", android_jar, "--output", bin_dir] + class_files,
+        [d8_cmd, "--min-api", "24", "--lib", android_jar, "--output", bin_dir] + class_files,
         check=True,
     )
     print(f"==> Compiled IntroActivity + MainActivity and updated {os.path.join(bin_dir, 'classes.dex')}")
