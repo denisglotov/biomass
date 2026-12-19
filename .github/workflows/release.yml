@@ -45,7 +45,7 @@ jobs:
           just zip-wasm
 
       - name: Setup Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Upload Pages Artifact
         uses: actions/upload-pages-artifact@v3
@@ -53,7 +53,7 @@ jobs:
           path: web
 
       - name: Upload WASM Build Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: biomass-wasm
           path: |
@@ -123,7 +123,7 @@ jobs:
 
       - name: Install bundletool
         run: |
-          sudo curl -fsSL -o /usr/local/bin/bundletool.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          sudo curl -fsSL -o /usr/local/bin/bundletool.jar https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
           sudo tee /usr/local/bin/bundletool > /dev/null << 'EOF'
           #!/bin/sh
           exec java -jar /usr/local/bin/bundletool.jar "$@"
@@ -190,7 +190,7 @@ jobs:
           jarsigner -verify target/android-artifacts/release/apk/biomass.aab
 
       - name: Upload Build Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: biomass-android-release
           path: |

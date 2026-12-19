@@ -1,4 +1,4 @@
-use crate::game::grid::{CellType, Edge, EdgeState};
+use crate::game::grid::{navigate_edge, CellType, Edge, EdgeState};
 use crate::game::state::{GamePhase, GameState, SoundTrigger};
 use macroquad::prelude::*;
 
@@ -50,10 +50,8 @@ fn draw_empty_tile(cx: f32, cy: f32, cell_size: f32, r: usize, c: usize) {
 }
 
 fn edge_midpoint(edge: Edge, gx: f32, gy: f32, cell_size: f32) -> (f32, f32) {
-    match edge {
-        Edge::Horizontal { r, c } => (gx + (c as f32 + 0.5) * cell_size, gy + r as f32 * cell_size),
-        Edge::Vertical { r, c } => (gx + c as f32 * cell_size, gy + (r as f32 + 0.5) * cell_size),
-    }
+    let (mx, my) = edge.midpoint();
+    (gx + mx * cell_size, gy + my * cell_size)
 }
 
 fn draw_wall_barricade(
@@ -153,6 +151,12 @@ pub struct Hud {
     pub stone_textures: [Texture2D; 3],
     pub hovered_edge: Option<Edge>,
     pub suppressed_hover_edge: Option<Edge>,
+    pub selected_edge: Option<Edge>,
+    pub tv_mode: bool,
+    pub is_paused: bool,
+    pub pause_selected_button: usize,
+    pub modal_selected_button: usize,
+    pub last_mouse_pos: (f32, f32),
     pub particles: Vec<Particle>,
     pub confetti: Vec<Confetti>,
     pub shockwaves: Vec<Shockwave>,
@@ -166,7 +170,7 @@ pub struct Hud {
 }
 
 impl Hud {
-    pub async fn new() -> Self {
+    pub fn new() -> Self {
         let font = {
             let font_bytes = include_bytes!("../../assets/fonts/Symbola-Subset.ttf");
             load_ttf_font_from_bytes(font_bytes).ok()
@@ -196,6 +200,12 @@ impl Hud {
             stone_textures,
             hovered_edge: None,
             suppressed_hover_edge: None,
+            selected_edge: None,
+            tv_mode: false,
+            is_paused: false,
+            pause_selected_button: 0,
+            modal_selected_button: 1,
+            last_mouse_pos: (0.0, 0.0),
             particles: Vec::new(),
             confetti: Vec::new(),
             shockwaves: Vec::new(),
@@ -474,8 +484,38 @@ impl Hud {
         self.wet_splashes.retain(|s| s.life > 0.0);
     }
 
-    pub fn draw_and_handle_input(&mut self, state: &mut GameState) -> Option<SoundTrigger> {
-        let dt = get_frame_time();
+    fn initial_edge_for_grid(grid: &crate::game::grid::Grid) -> Option<Edge> {
+        if let Some(&(r, c)) = grid.active_biomass.iter().next() {
+            if r > 0 && grid.can_place_wall(Edge::Horizontal { r, c }) {
+                return Some(Edge::Horizontal { r, c });
+            }
+            if r + 1 < grid.rows && grid.can_place_wall(Edge::Horizontal { r: r + 1, c }) {
+                return Some(Edge::Horizontal { r: r + 1, c });
+            }
+            if c > 0 && grid.can_place_wall(Edge::Vertical { r, c }) {
+                return Some(Edge::Vertical { r, c });
+            }
+            if c + 1 < grid.cols && grid.can_place_wall(Edge::Vertical { r, c: c + 1 }) {
+                return Some(Edge::Vertical { r, c: c + 1 });
+            }
+        }
+        let r = (grid.rows / 2).max(1).min(grid.rows.saturating_sub(1));
+        let c = (grid.cols / 2).min(grid.cols.saturating_sub(1));
+        if r > 0 && r < grid.rows {
+            Some(Edge::Horizontal { r, c })
+        } else {
+            Some(Edge::Vertical {
+                r: (grid.rows / 2).min(grid.rows.saturating_sub(1)),
+                c: 1.min(grid.cols.saturating_sub(1)),
+            })
+        }
+    }
+
+    pub fn draw_and_handle_input(
+        &mut self,
+        state: &mut GameState,
+        dt: f32,
+    ) -> Option<SoundTrigger> {
         self.update_fx(dt);
 
         let mut sound_trigger = None;
@@ -484,14 +524,97 @@ impl Hud {
         let screen_h = screen_height();
         let is_portrait = screen_h > screen_w;
 
+        // Input detection for TV remote, gamepad, and keyboard
+        let up_pressed = is_key_pressed(KeyCode::Up) || is_key_pressed(KeyCode::W);
+        let down_pressed = is_key_pressed(KeyCode::Down) || is_key_pressed(KeyCode::S);
+        let left_pressed = is_key_pressed(KeyCode::Left) || is_key_pressed(KeyCode::A);
+        let right_pressed = is_key_pressed(KeyCode::Right) || is_key_pressed(KeyCode::D);
+        let action_pressed = is_key_pressed(KeyCode::Enter)
+            || is_key_pressed(KeyCode::KpEnter)
+            || is_key_pressed(KeyCode::Space);
+        let tv_back_pressed = is_key_pressed(KeyCode::Back) || is_key_pressed(KeyCode::Menu);
+        let back_pressed =
+            is_key_pressed(KeyCode::Escape) || is_key_pressed(KeyCode::P) || tv_back_pressed;
+
+        if up_pressed || down_pressed || left_pressed || right_pressed || tv_back_pressed {
+            self.tv_mode = true;
+        }
+
+        let mouse_pos = mouse_position();
+        let mouse_moved = (mouse_pos.0 - self.last_mouse_pos.0).abs() > 20.0
+            || (mouse_pos.1 - self.last_mouse_pos.1).abs() > 20.0;
+        if mouse_moved {
+            self.last_mouse_pos = mouse_pos;
+        }
+        if is_mouse_button_pressed(MouseButton::Left)
+            || (mouse_moved && is_mouse_button_down(MouseButton::Left))
+        {
+            self.tv_mode = false;
+        }
+
+        // Toggle pause on back button during active player turn
+        let back_toggled_pause = if state.phase == GamePhase::PlayerTurn && back_pressed {
+            self.is_paused = !self.is_paused;
+            sound_trigger = Some(SoundTrigger::ButtonClick);
+            true
+        } else {
+            false
+        };
+
+        // Reset state on level change
+        if state.current_level_idx != self.last_level_idx {
+            self.last_level_idx = state.current_level_idx;
+            self.selected_edge = None;
+            self.is_paused = false;
+            self.modal_selected_button = 1;
+            self.pan_offset = (0.0, 0.0);
+            self.drag_start = None;
+            self.is_dragging = false;
+            self.confetti.clear();
+        }
+
+        // Initialize edge selection if not set
+        if self.selected_edge.is_none() && state.phase == GamePhase::PlayerTurn {
+            self.selected_edge = Self::initial_edge_for_grid(&state.grid);
+        }
+
+        // TV / Remote edge navigation
+        if self.tv_mode && !self.is_paused && state.phase == GamePhase::PlayerTurn {
+            let nav_dir = if up_pressed {
+                Some((0, -1))
+            } else if down_pressed {
+                Some((0, 1))
+            } else if left_pressed {
+                Some((-1, 0))
+            } else if right_pressed {
+                Some((1, 0))
+            } else {
+                None
+            };
+
+            if let Some(dir) = nav_dir {
+                if let Some(cur) = self.selected_edge {
+                    if let Some(next) = navigate_edge(cur, dir, state.grid.rows, state.grid.cols) {
+                        self.selected_edge = Some(next);
+                        sound_trigger = Some(SoundTrigger::BiomassTick);
+                    }
+                } else {
+                    self.selected_edge = Self::initial_edge_for_grid(&state.grid);
+                }
+            }
+        }
+
         // Dynamic, responsive UI scaling factor:
-        // Handles Android high-DPI (e.g. 1080x2400 portrait or 2400x1080 landscape),
-        // WebAssembly, and Desktop targets smoothly without tiny elements on mobile.
         let scale = if is_portrait {
             (screen_w / 500.0).clamp(1.0, 4.0)
         } else {
             (screen_h / 650.0).clamp(1.0, 4.0)
         };
+
+        // 10-foot TV safe margin (5% overscan padding)
+        let is_tv = self.tv_mode;
+        let safe_x = if is_tv { screen_w * 0.05 } else { 0.0 };
+        let safe_y = if is_tv { screen_h * 0.05 } else { 0.0 };
 
         // Scaled layout constants
         let header_h = if is_portrait {
@@ -515,36 +638,69 @@ impl Hud {
         clear_background(Color::from_rgba(15, 23, 42, 255));
 
         // 2. Draw Header
-        self.draw_header(state, screen_w, header_h, scale);
+        self.draw_header(state, screen_w, safe_x, safe_y, header_h, scale);
 
         // 3. Draw Stats Bar
-        let stats_y = header_h;
-        self.draw_stats_bar(state, screen_w, stats_y, stats_h, scale);
+        let stats_y = safe_y + header_h;
+        self.draw_stats_bar(state, screen_w, safe_x, stats_y, stats_h, scale);
 
         // 4. Draw Level Banner
         let level_banner_y = stats_y + stats_h;
         self.draw_level_banner(state, screen_w, level_banner_y, scale);
 
-        // 5. Draw Grid & Interactive Workspace (fill all remaining screen space)
+        // 5. Draw Grid & Interactive Workspace
         #[cfg(not(target_arch = "wasm32"))]
         let grid_top = level_banner_y + banner_h + 6.0 * scale;
         #[cfg(target_arch = "wasm32")]
         let grid_top = level_banner_y + banner_h;
-        let side_margin = 12.0 * scale;
+        let side_margin = 12.0 * scale + safe_x;
         let viewport_w = (screen_w - side_margin * 2.0).max(200.0);
-        let viewport_h = (screen_h - grid_top - grid_bottom_margin).max(200.0);
+        let viewport_h = (screen_h - grid_top - grid_bottom_margin - safe_y).max(200.0);
         let viewport_x = (screen_w - viewport_w) / 2.0;
         let viewport_y = grid_top;
 
-        let grid_sound =
-            self.draw_grid(state, viewport_x, viewport_y, viewport_w, viewport_h, scale);
+        let grid_sound = self.draw_grid(
+            state,
+            viewport_x,
+            viewport_y,
+            viewport_w,
+            viewport_h,
+            scale,
+            action_pressed,
+        );
         if grid_sound.is_some() {
             sound_trigger = grid_sound;
         }
 
+        // 6. Draw In-Game Pause Menu if paused
+        if self.is_paused {
+            let pause_sound = self.draw_pause_menu(
+                state,
+                screen_w,
+                screen_h,
+                scale,
+                up_pressed,
+                down_pressed,
+                action_pressed,
+                back_pressed && !back_toggled_pause,
+            );
+            if pause_sound.is_some() {
+                sound_trigger = pause_sound;
+            }
+            return sound_trigger;
+        }
+
         // 7. Draw Win / Loss Modal Overlay
         if state.phase == GamePhase::Victory || state.phase == GamePhase::Defeat {
-            let modal_sound = self.draw_modal(state, screen_w, screen_h, scale);
+            let modal_sound = self.draw_modal(
+                state,
+                screen_w,
+                screen_h,
+                scale,
+                left_pressed,
+                right_pressed,
+                action_pressed,
+            );
             if modal_sound.is_some() {
                 sound_trigger = modal_sound;
             }
@@ -553,20 +709,28 @@ impl Hud {
         sound_trigger
     }
 
-    fn draw_header(&self, state: &GameState, screen_w: f32, header_h: f32, scale: f32) {
+    fn draw_header(
+        &self,
+        state: &GameState,
+        screen_w: f32,
+        safe_x: f32,
+        safe_y: f32,
+        header_h: f32,
+        scale: f32,
+    ) {
         // Dark Obsidian Header Bar
         draw_rectangle(
             0.0,
             0.0,
             screen_w,
-            header_h,
+            safe_y + header_h,
             Color::from_rgba(15, 23, 42, 255),
         );
         draw_line(
             0.0,
-            header_h,
+            safe_y + header_h,
             screen_w,
-            header_h,
+            safe_y + header_h,
             3.0 * scale,
             Color::from_rgba(0, 229, 255, 255),
         );
@@ -575,11 +739,11 @@ impl Hud {
         let font_size = 26.0 * scale;
         let title_dim = self.measure_text_str(title, font_size);
 
-        let title_x = 16.0 * scale;
+        let title_x = 16.0 * scale + safe_x;
         self.draw_text_str(
             title,
             title_x,
-            header_h * 0.68,
+            safe_y + header_h * 0.68,
             font_size,
             Color::from_rgba(0, 230, 118, 255),
         );
@@ -590,18 +754,26 @@ impl Hud {
         let sub_dim = self.measure_text_str(subtitle, subtitle_font_size);
 
         // Render subtitle if horizontal space permits
-        if subtitle_x + sub_dim.width < screen_w - 10.0 * scale {
+        if subtitle_x + sub_dim.width < screen_w - 10.0 * scale - safe_x {
             self.draw_text_str(
                 subtitle,
                 subtitle_x,
-                header_h * 0.64,
+                safe_y + header_h * 0.64,
                 subtitle_font_size,
                 Color::from_rgba(226, 232, 240, 255),
             );
         }
     }
 
-    fn draw_stats_bar(&self, state: &GameState, screen_w: f32, y: f32, h: f32, scale: f32) {
+    fn draw_stats_bar(
+        &self,
+        state: &GameState,
+        screen_w: f32,
+        safe_x: f32,
+        y: f32,
+        h: f32,
+        scale: f32,
+    ) {
         // Deep Slate Container (#1e293b)
         draw_rectangle(0.0, y, screen_w, h, Color::from_rgba(30, 41, 59, 255));
         draw_line(
@@ -613,13 +785,14 @@ impl Hud {
             Color::from_rgba(51, 65, 85, 255),
         );
 
-        let item_w = screen_w / 4.0;
+        let available_w = screen_w - safe_x * 2.0;
+        let item_w = available_w / 4.0;
 
         // Turn
         self.draw_stat_item(
             &state.locales.stats.turn,
             &state.turn_number.to_string(),
-            0.0,
+            safe_x,
             y,
             item_w,
             h,
@@ -637,7 +810,7 @@ impl Hud {
         self.draw_stat_item(
             &state.locales.stats.walls,
             &walls_text,
-            item_w,
+            safe_x + item_w,
             y,
             item_w,
             h,
@@ -652,7 +825,7 @@ impl Hud {
         self.draw_stat_item(
             &state.locales.stats.biomass,
             &bio_text,
-            item_w * 2.0,
+            safe_x + item_w * 2.0,
             y,
             item_w,
             h,
@@ -665,7 +838,7 @@ impl Hud {
         self.draw_stat_item(
             &state.locales.stats.max,
             &max_text,
-            item_w * 3.0,
+            safe_x + item_w * 3.0,
             y,
             item_w,
             h,
@@ -732,21 +905,56 @@ impl Hud {
         );
     }
 
-    fn draw_button(&self, label: &str, rect: Rect, mouse_pos: (f32, f32), font_size: f32) {
+    fn draw_button(
+        &self,
+        label: &str,
+        rect: Rect,
+        mouse_pos: (f32, f32),
+        font_size: f32,
+        is_focused: bool,
+    ) {
         let hovered = rect.contains(mouse_pos.into());
-        let bg_color = if hovered {
+        let active = hovered || is_focused;
+        let t = get_time() as f32;
+        let pulse = if is_focused {
+            (t * 7.0).sin() * 0.5 + 0.5
+        } else {
+            0.0
+        };
+
+        let bg_color = if active {
             Color::from_rgba(2, 132, 199, 255) // Vibrant Sky Blue
         } else {
             Color::from_rgba(30, 41, 59, 255) // Dark Slate
         };
-        let border_color = if hovered {
+        let border_color = if is_focused {
+            Color::from_rgba(
+                (20.0 + 80.0 * pulse) as u8,
+                255,
+                (140.0 + 115.0 * pulse) as u8,
+                255,
+            )
+        } else if hovered {
             Color::from_rgba(0, 230, 118, 255) // Neon Green
         } else {
             Color::from_rgba(0, 229, 255, 255) // Bright Cyan
         };
 
+        let border_w = if is_focused { 3.5 } else { 2.0 };
+
+        if is_focused {
+            draw_rectangle_lines(
+                rect.x - 3.0,
+                rect.y - 3.0,
+                rect.w + 6.0,
+                rect.h + 6.0,
+                1.5,
+                Color::from_rgba(0, 230, 118, (120.0 + 100.0 * pulse) as u8),
+            );
+        }
+
         draw_rectangle(rect.x, rect.y, rect.w, rect.h, bg_color);
-        draw_rectangle_lines(rect.x, rect.y, rect.w, rect.h, 2.0, border_color);
+        draw_rectangle_lines(rect.x, rect.y, rect.w, rect.h, border_w, border_color);
 
         let mut current_font_size = font_size;
         let mut dim = self.measure_text_str(label, current_font_size);
@@ -760,6 +968,176 @@ impl Hud {
         self.draw_text_str(label, text_x, text_y, current_font_size, WHITE);
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn draw_pause_menu(
+        &mut self,
+        state: &mut GameState,
+        screen_w: f32,
+        screen_h: f32,
+        scale: f32,
+        up_pressed: bool,
+        down_pressed: bool,
+        action_pressed: bool,
+        back_pressed: bool,
+    ) -> Option<SoundTrigger> {
+        let mut sound_trigger = None;
+
+        // Dark ambient backdrop
+        draw_rectangle(
+            0.0,
+            0.0,
+            screen_w,
+            screen_h,
+            Color::from_rgba(15, 23, 42, 220),
+        );
+
+        let card_w = (340.0 * scale).min(screen_w - 30.0);
+        let card_h = (250.0 * scale).min(screen_h - 30.0);
+        let card_x = (screen_w - card_w) / 2.0;
+        let card_y = (screen_h - card_h) / 2.0;
+
+        // Slate container with neon cyan border
+        draw_rectangle(
+            card_x,
+            card_y,
+            card_w,
+            card_h,
+            Color::from_rgba(30, 41, 59, 255),
+        );
+        draw_rectangle_lines(
+            card_x,
+            card_y,
+            card_w,
+            card_h,
+            3.0 * scale,
+            Color::from_rgba(0, 229, 255, 255),
+        );
+
+        // Title: PAUSED
+        let title = &state.locales.modal.pause;
+        let title_size = 24.0 * scale;
+        let title_dim = self.measure_text_str(title, title_size);
+        self.draw_text_str(
+            title,
+            card_x + (card_w - title_dim.width) / 2.0,
+            card_y + 40.0 * scale,
+            title_size,
+            Color::from_rgba(0, 230, 118, 255),
+        );
+
+        if up_pressed {
+            self.pause_selected_button = if self.pause_selected_button == 0 {
+                2
+            } else {
+                self.pause_selected_button - 1
+            };
+            sound_trigger = Some(SoundTrigger::BiomassTick);
+        } else if down_pressed {
+            self.pause_selected_button = (self.pause_selected_button + 1) % 3;
+            sound_trigger = Some(SoundTrigger::BiomassTick);
+        }
+
+        if back_pressed {
+            self.is_paused = false;
+            sound_trigger = Some(SoundTrigger::ButtonClick);
+            return sound_trigger;
+        }
+
+        let mouse_pos = mouse_position();
+        let clicked = is_mouse_button_released(MouseButton::Left);
+
+        let btn_w = card_w - 48.0 * scale;
+        let btn_h = 36.0 * scale;
+        let btn_spacing = 14.0 * scale;
+        let start_y = card_y + 68.0 * scale;
+
+        let labels = [
+            &state.locales.modal.resume,
+            &state.locales.modal.restart,
+            &state.locales.modal.exit,
+        ];
+
+        for (i, label) in labels.iter().enumerate() {
+            let by = start_y + i as f32 * (btn_h + btn_spacing);
+            let rect = Rect::new(card_x + 24.0 * scale, by, btn_w, btn_h);
+            let is_focused = self.tv_mode && self.pause_selected_button == i;
+            self.draw_button(label, rect, mouse_pos, 15.0 * scale, is_focused);
+
+            if (clicked && rect.contains(mouse_pos.into())) || (action_pressed && is_focused) {
+                sound_trigger = Some(SoundTrigger::ButtonClick);
+                match i {
+                    0 => {
+                        self.is_paused = false;
+                    }
+                    1 => {
+                        state.reset_level();
+                        self.confetti.clear();
+                        self.selected_edge = None;
+                        self.is_paused = false;
+                    }
+                    2 => {
+                        #[cfg(not(target_arch = "wasm32"))]
+                        std::process::exit(0);
+                        #[cfg(target_arch = "wasm32")]
+                        {
+                            self.is_paused = false;
+                            state.reset_level();
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+
+        sound_trigger
+    }
+
+    fn draw_edge_reticle(
+        &self,
+        edge: Edge,
+        gx: f32,
+        gy: f32,
+        cell_size: f32,
+        color: Color,
+        scale: f32,
+    ) {
+        let t = get_time() as f32;
+        let pulse = (t * 8.0).sin() * 0.5 + 0.5;
+
+        let (x1, y1, x2, y2) = match edge {
+            Edge::Horizontal { r, c } => {
+                let wx = gx + c as f32 * cell_size;
+                let wy = gy + r as f32 * cell_size;
+                (wx, wy, wx + cell_size, wy)
+            }
+            Edge::Vertical { r, c } => {
+                let wx = gx + c as f32 * cell_size;
+                let wy = gy + r as f32 * cell_size;
+                (wx, wy, wx, wy + cell_size)
+            }
+        };
+
+        // Pulsing outer aura
+        let aura_alpha = (60.0 + 120.0 * pulse) as u8;
+        let mut aura_color = color;
+        aura_color.a = aura_alpha as f32 / 255.0;
+        draw_line(x1, y1, x2, y2, (10.0 + 6.0 * pulse) * scale, aura_color);
+
+        // Core bright line
+        draw_line(x1, y1, x2, y2, 5.0 * scale, color);
+
+        // White core beam
+        draw_line(x1, y1, x2, y2, 2.0 * scale, WHITE);
+
+        // Reticle endpoint targeting caps
+        let cap_r = (5.0 + 2.5 * pulse) * scale;
+        draw_circle(x1, y1, cap_r, color);
+        draw_circle(x1, y1, cap_r * 0.5, WHITE);
+        draw_circle(x2, y2, cap_r, color);
+        draw_circle(x2, y2, cap_r * 0.5, WHITE);
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn draw_grid(
         &mut self,
         state: &mut GameState,
@@ -768,27 +1146,22 @@ impl Hud {
         viewport_w: f32,
         viewport_h: f32,
         scale: f32,
+        action_pressed: bool,
     ) -> Option<SoundTrigger> {
         let mut sound_trigger = None;
 
         let rows = state.grid.rows;
         let cols = state.grid.cols;
 
-        // Reset pan offset if level index changed
-        if state.current_level_idx != self.last_level_idx {
-            self.last_level_idx = state.current_level_idx;
-            self.pan_offset = (0.0, 0.0);
-            self.drag_start = None;
-            self.is_dragging = false;
-            self.confetti.clear();
-        }
-
         // Cell size scaling rule:
-        // - On Android: Grid cell scaling caps at 6x6 so higher levels maintain large touchable tiles and scroll via touch swipe.
-        // - On Web & Native Desktop: Grid cells scale to fit all levels (up to 10x10) inside the spacious window,
-        //   clamping to min_cell_size if the user resizes to a very small window.
+        // - On Android: Grid cell scaling caps at 6x6 on mobile phones, but fits all levels in TV/remote mode.
+        // - On Web & Native Desktop: Grid cells scale to fit all levels (up to 10x10).
         #[cfg(target_os = "android")]
-        let (max_cols, max_rows) = ((cols as f32).min(6.0), (rows as f32).min(6.0));
+        let (max_cols, max_rows) = if self.tv_mode {
+            (cols as f32, rows as f32)
+        } else {
+            ((cols as f32).min(6.0), (rows as f32).min(6.0))
+        };
 
         #[cfg(not(target_os = "android"))]
         let (max_cols, max_rows) = (cols as f32, rows as f32);
@@ -858,6 +1231,22 @@ impl Hud {
         let box_h = grid_total_h + pad * 2.0;
 
         // 3. Pan clamping (including boundary padding so left/right/top/bottom borders are 100% scrollable and visible)
+        if let Some(edge) = self.selected_edge {
+            if self.tv_mode && !was_dragging {
+                let (ex, ey) = edge_midpoint(edge, 0.0, 0.0, cell_size);
+                if box_w > viewport_w {
+                    let target_pan_x =
+                        (viewport_w / 2.0 - ex).clamp(viewport_w - grid_total_w - pad, pad);
+                    self.pan_offset.0 += (target_pan_x - self.pan_offset.0) * 0.15;
+                }
+                if box_h > viewport_h {
+                    let target_pan_y =
+                        (viewport_h / 2.0 - ey).clamp(viewport_h - grid_total_h - pad, pad);
+                    self.pan_offset.1 += (target_pan_y - self.pan_offset.1) * 0.15;
+                }
+            }
+        }
+
         if box_w <= viewport_w {
             self.pan_offset.0 = (viewport_w - grid_total_w) / 2.0;
         } else {
@@ -1151,33 +1540,24 @@ impl Hud {
             self.draw_edge_highlight(edge, gx, gy, cell_size, cell_size, highlight_color, scale);
 
             if mouse_released && !was_dragging {
-                let (wx, wy) = edge_midpoint(edge, gx, gy, cell_size);
-                if is_in_construction {
-                    if state.remove_placed_wall(edge) {
-                        self.hovered_edge = None;
-                        self.suppressed_hover_edge = Some(edge);
-                        sound_trigger = Some(SoundTrigger::WallPlace);
+                sound_trigger = self.try_toggle_wall(state, edge, gx, gy, cell_size, true);
+            }
+        }
 
-                        self.spawn_shockwave(
-                            wx,
-                            wy,
-                            Color::from_rgba(255, 82, 82, 255),
-                            cell_size * 1.1,
-                        );
-                        self.spawn_burst(wx, wy, Color::from_rgba(255, 171, 0, 255), 20);
-                    }
-                } else if state.walls_left > 0 && state.try_place_wall(edge) {
-                    sound_trigger = Some(SoundTrigger::WallPlace);
-
-                    self.spawn_shockwave(
-                        wx,
-                        wy,
-                        Color::from_rgba(0, 229, 255, 255),
-                        cell_size * 0.9,
-                    );
-                    self.spawn_burst(wx, wy, Color::from_rgba(0, 229, 255, 255), 16);
+        // 7b. Draw TV / Remote Focus Reticle & Handle Action Placement
+        if self.tv_mode && !self.is_paused && state.phase == GamePhase::PlayerTurn {
+            if let Some(edge) = self.selected_edge {
+                let is_in_construction = state.placed_walls_this_turn.contains(&edge);
+                let reticle_color = if is_in_construction {
+                    Color::from_rgba(255, 82, 82, 255) // Red warning for removal
                 } else {
-                    sound_trigger = Some(SoundTrigger::InvalidMove);
+                    Color::from_rgba(0, 229, 255, 255) // Cyan for placement
+                };
+
+                self.draw_edge_reticle(edge, gx, gy, cell_size, reticle_color, scale);
+
+                if action_pressed {
+                    sound_trigger = self.try_toggle_wall(state, edge, gx, gy, cell_size, false);
                 }
             }
         }
@@ -1267,7 +1647,7 @@ impl Hud {
 
                 // Fluid surface tension oscillation (wobble)
                 let wobble = ((p * 26.0 + jump.seed).sin()) * 0.12 * (1.0 - p * 0.4);
-                let base_r = jump.cell_size * 0.22 * (1.0 + wobble) * scale;
+                let base_r = jump.cell_size * 0.22 * (1.0 + wobble);
 
                 // Viscous liquid neck / stretching filament during early flight (p < 0.45)
                 if p < 0.45 {
@@ -1280,8 +1660,7 @@ impl Hud {
                         let uy = jump.from_y + (drop_y - jump.from_y) * u
                             - (arc_h * 0.5) * (4.0 * u * (1.0 - u)) * neck_fade;
                         let taper = 1.0 - 0.65 * (4.0 * u * (1.0 - u));
-                        let w =
-                            (jump.cell_size * 0.20 * neck_fade * taper * scale).max(1.5 * scale);
+                        let w = (jump.cell_size * 0.20 * neck_fade * taper).max(1.5 * scale);
                         draw_line(
                             prev_pt.0,
                             prev_pt.1,
@@ -1319,8 +1698,7 @@ impl Hud {
                         let tx = jump.from_x + (jump.to_x - jump.from_x) * tp;
                         let ty = jump.from_y + (jump.to_y - jump.from_y) * tp
                             - arc_h * 4.0 * tp * (1.0 - tp);
-                        let bead_r =
-                            (jump.cell_size * (0.075 - idx as f32 * 0.022) * scale).max(2.0);
+                        let bead_r = (jump.cell_size * (0.075 - idx as f32 * 0.022)).max(2.0);
                         let bead_alpha = (1.0 - lag / 0.28).clamp(0.0, 1.0);
 
                         draw_circle(
@@ -1404,7 +1782,7 @@ impl Hud {
             } else {
                 // Landing splat phase (pancake ripple & splash spread)
                 let s = (progress - 0.65) / 0.35;
-                let splat_r = jump.cell_size * (0.22 + 0.45 * s) * scale;
+                let splat_r = jump.cell_size * (0.22 + 0.45 * s);
                 let splat_alpha = ((1.0 - s) * 0.95).clamp(0.0, 1.0);
 
                 draw_circle_lines(
@@ -1433,7 +1811,7 @@ impl Hud {
             let alpha = (splash.life / splash.max_life).clamp(0.0, 1.0);
 
             // Expanding fluid puddle on tile surface
-            let puddle_r = (splash.cell_size * (0.15 + 0.25 * prog) * scale).max(1.0);
+            let puddle_r = (splash.cell_size * (0.15 + 0.25 * prog)).max(1.0);
             draw_circle(
                 splash.cx,
                 splash.cy,
@@ -1501,6 +1879,36 @@ impl Hud {
         sound_trigger
     }
 
+    fn try_toggle_wall(
+        &mut self,
+        state: &mut GameState,
+        edge: Edge,
+        gx: f32,
+        gy: f32,
+        cell_size: f32,
+        suppress_hover_on_remove: bool,
+    ) -> Option<SoundTrigger> {
+        let (wx, wy) = edge_midpoint(edge, gx, gy, cell_size);
+        if state.placed_walls_this_turn.contains(&edge) {
+            if state.remove_placed_wall(edge) {
+                if suppress_hover_on_remove {
+                    self.hovered_edge = None;
+                    self.suppressed_hover_edge = Some(edge);
+                }
+                self.spawn_shockwave(wx, wy, Color::from_rgba(255, 82, 82, 255), cell_size * 1.1);
+                self.spawn_burst(wx, wy, Color::from_rgba(255, 171, 0, 255), 20);
+                return Some(SoundTrigger::WallPlace);
+            }
+            None
+        } else if state.walls_left > 0 && state.try_place_wall(edge) {
+            self.spawn_shockwave(wx, wy, Color::from_rgba(0, 229, 255, 255), cell_size * 0.9);
+            self.spawn_burst(wx, wy, Color::from_rgba(0, 229, 255, 255), 16);
+            Some(SoundTrigger::WallPlace)
+        } else {
+            Some(SoundTrigger::InvalidMove)
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn draw_edge_highlight(
         &self,
@@ -1526,18 +1934,31 @@ impl Hud {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn draw_modal(
         &mut self,
         state: &mut GameState,
         screen_w: f32,
         screen_h: f32,
         scale: f32,
+        left_pressed: bool,
+        right_pressed: bool,
+        action_pressed: bool,
     ) -> Option<SoundTrigger> {
         let mut sound_trigger = None;
 
         let is_win = state.phase == GamePhase::Victory;
         let is_last_level = state.current_level_idx + 1 >= state.levels.len();
         let is_congrats = is_win && is_last_level;
+
+        // Modal D-pad button navigation
+        if left_pressed && self.modal_selected_button != 0 {
+            self.modal_selected_button = 0;
+            sound_trigger = Some(SoundTrigger::BiomassTick);
+        } else if right_pressed && self.modal_selected_button != 1 {
+            self.modal_selected_button = 1;
+            sound_trigger = Some(SoundTrigger::BiomassTick);
+        }
 
         // Dark Translucent Backdrop
         draw_rectangle(0.0, 0.0, screen_w, screen_h, Color::from_rgba(0, 0, 0, 190));
@@ -1712,24 +2133,39 @@ impl Hud {
         } else {
             &state.locales.modal.retry_level
         };
-        self.draw_button(retry_label, retry_rect, mouse_pos, 15.0 * scale);
-        if clicked && retry_rect.contains(mouse_pos.into()) {
+        let is_retry_focused = self.tv_mode && self.modal_selected_button == 0;
+        self.draw_button(
+            retry_label,
+            retry_rect,
+            mouse_pos,
+            15.0 * scale,
+            is_retry_focused,
+        );
+        if (clicked && retry_rect.contains(mouse_pos.into()))
+            || (action_pressed && is_retry_focused)
+        {
             state.reset_level();
             self.confetti.clear();
+            self.selected_edge = None;
             sound_trigger = Some(SoundTrigger::ButtonClick);
         }
 
         let next_rect = Rect::new(card_x + card_w - btn_w - 20.0 * scale, btn_y, btn_w, btn_h);
+        let is_next_focused = self.tv_mode && self.modal_selected_button == 1;
         if is_congrats {
             self.draw_button(
                 &state.locales.modal.start_from_first,
                 next_rect,
                 mouse_pos,
                 15.0 * scale,
+                is_next_focused,
             );
-            if clicked && next_rect.contains(mouse_pos.into()) {
+            if (clicked && next_rect.contains(mouse_pos.into()))
+                || (action_pressed && is_next_focused)
+            {
                 state.load_level(0);
                 self.confetti.clear();
+                self.selected_edge = None;
                 sound_trigger = Some(SoundTrigger::ButtonClick);
             }
         } else if is_win {
@@ -1738,10 +2174,14 @@ impl Hud {
                 next_rect,
                 mouse_pos,
                 15.0 * scale,
+                is_next_focused,
             );
-            if clicked && next_rect.contains(mouse_pos.into()) {
+            if (clicked && next_rect.contains(mouse_pos.into()))
+                || (action_pressed && is_next_focused)
+            {
                 state.load_level(state.current_level_idx + 1);
                 self.confetti.clear();
+                self.selected_edge = None;
                 sound_trigger = Some(SoundTrigger::ButtonClick);
             }
         } else {
@@ -1750,14 +2190,18 @@ impl Hud {
                 next_rect,
                 mouse_pos,
                 15.0 * scale,
+                is_next_focused,
             );
-            if clicked && next_rect.contains(mouse_pos.into()) {
+            if (clicked && next_rect.contains(mouse_pos.into()))
+                || (action_pressed && is_next_focused)
+            {
                 if state.current_level_idx + 1 < state.levels.len() {
                     state.load_level(state.current_level_idx + 1);
                 } else {
                     state.reset_level();
                 }
                 self.confetti.clear();
+                self.selected_edge = None;
                 sound_trigger = Some(SoundTrigger::ButtonClick);
             }
         }

@@ -36,6 +36,10 @@
     "replay_level": "↺ もう一度プレイ",
     "next_level": "▶ 次のレベル",
     "skip_level": "⏭ スキップ",
-    "start_from_first": "⏮ 最初から"
+    "start_from_first": "⏮ 最初から",
+    "pause": "一時停止",
+    "resume": "▶ 再開",
+    "restart": "↺ やり直す",
+    "exit": "✕ 終了"
   }
 }

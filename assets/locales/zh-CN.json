@@ -36,6 +36,10 @@
     "replay_level": "↺ 重新开始",
     "next_level": "▶ 下一关",
     "skip_level": "⏭ 跳过关卡",
-    "start_from_first": "⏮ 返回第一关"
+    "start_from_first": "⏮ 返回第一关",
+    "pause": "暂停",
+    "resume": "▶ 继续",
+    "restart": "↺ 重新开始",
+    "exit": "✕ 退出"
   }
 }

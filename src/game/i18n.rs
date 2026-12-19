@@ -30,6 +30,10 @@ pub struct ModalStrings {
     pub next_level: String,
     pub skip_level: String,
     pub start_from_first: String,
+    pub pause: String,
+    pub resume: String,
+    pub restart: String,
+    pub exit: String,
 }
 
 impl ModalStrings {
@@ -251,7 +255,7 @@ pub fn detect_locale_tag() -> String {
 }
 
 /// Extracts locale tag from CLI arguments (--lang <tag>, --lang=<tag>, -l <tag>).
-#[allow(dead_code)]
+#[cfg(any(test, all(not(target_arch = "wasm32"), not(target_os = "android"))))]
 pub fn parse_cli_locale(args: impl IntoIterator<Item = impl AsRef<str>>) -> Option<String> {
     let mut iter = args.into_iter();
     while let Some(arg) = iter.next() {
@@ -394,6 +398,10 @@ mod tests {
             assert!(!loc.modal.next_level.is_empty());
             assert!(!loc.modal.skip_level.is_empty());
             assert!(!loc.modal.start_from_first.is_empty());
+            assert!(!loc.modal.pause.is_empty());
+            assert!(!loc.modal.resume.is_empty());
+            assert!(!loc.modal.restart.is_empty());
+            assert!(!loc.modal.exit.is_empty());
 
             // Test template placeholders
             let cleared = loc.modal.format_sector_cleared(4);
@@ -473,23 +481,20 @@ mod tests {
     #[test]
     fn test_parse_cli_locale() {
         assert_eq!(
-            parse_cli_locale(&["--lang", "ru-RU"]),
+            parse_cli_locale(["--lang", "ru-RU"]),
             Some("ru-RU".to_string())
         );
+        assert_eq!(parse_cli_locale(["-l", "es-ES"]), Some("es-ES".to_string()));
         assert_eq!(
-            parse_cli_locale(&["-l", "es-ES"]),
-            Some("es-ES".to_string())
-        );
-        assert_eq!(
-            parse_cli_locale(&["--lang=de-DE"]),
+            parse_cli_locale(["--lang=de-DE"]),
             Some("de-DE".to_string())
         );
-        assert_eq!(parse_cli_locale(&["--lang=fr"]), Some("fr".to_string()));
+        assert_eq!(parse_cli_locale(["--lang=fr"]), Some("fr".to_string()));
         assert_eq!(
-            parse_cli_locale(&["--other", "val", "-l", "pt+BR"]),
+            parse_cli_locale(["--other", "val", "-l", "pt+BR"]),
             Some("pt+BR".to_string())
         );
-        assert_eq!(parse_cli_locale(&["--other", "val"]), None);
+        assert_eq!(parse_cli_locale(["--other", "val"]), None);
     }
 
     #[test]

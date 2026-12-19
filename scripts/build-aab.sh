@@ -80,6 +80,9 @@ mkdir -p "$TMP_DIR/bundle_root/manifest" "$TMP_DIR/bundle_root/dex" "$TMP_DIR/r8
 
 METADATA_ARGS=()
 
+# Ensure Android TV leanback and banner requirements are patched into the manifest
+python3 "${PROJECT_ROOT}/scripts/patch-android-tv-manifest.py" "$BIN_DIR/AndroidManifest.xml"
+
 # 1. Compile resources into proto format for AAB
 "$AAPT2" compile --dir res -o "$TMP_DIR/compiled_res.zip"
 "$AAPT2" link --proto-format -o "$TMP_DIR/base_linked.apk" \

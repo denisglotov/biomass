@@ -36,6 +36,10 @@
     "replay_level": "↺ Jogar novamente",
     "next_level": "▶ Próximo nível",
     "skip_level": "⏭ Pular nível",
-    "start_from_first": "⏮ Recomeçar"
+    "start_from_first": "⏮ Recomeçar",
+    "pause": "PAUSA",
+    "resume": "▶ Continuar",
+    "restart": "↺ Reiniciar nível",
+    "exit": "✕ Sair"
   }
 }

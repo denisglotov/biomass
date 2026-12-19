@@ -162,3 +162,110 @@ impl Grid {
                 .any(|r| (1..self.cols).any(|c| self.can_place_wall(Edge::Vertical { r, c })))
     }
 }
+
+impl Edge {
+    #[inline]
+    pub fn midpoint(self) -> (f32, f32) {
+        match self {
+            Edge::Horizontal { r, c } => (c as f32 + 0.5, r as f32),
+            Edge::Vertical { r, c } => (c as f32, r as f32 + 0.5),
+        }
+    }
+}
+
+/// Navigates from `current` edge in direction `(dx, dy)` across the grid's internal edges.
+/// Direction vectors: (0, -1) = Up, (0, 1) = Down, (-1, 0) = Left, (1, 0) = Right.
+pub fn navigate_edge(current: Edge, dir: (i32, i32), rows: usize, cols: usize) -> Option<Edge> {
+    let (dx_i, dy_i) = dir;
+    let dx = dx_i as f32;
+    let dy = dy_i as f32;
+    let (x0, y0) = current.midpoint();
+
+    let cur_is_h = matches!(current, Edge::Horizontal { .. });
+    let is_parallel = (cur_is_h && dx_i != 0) || (!cur_is_h && dy_i != 0);
+
+    let mut best_edge = None;
+    let mut best_score = f32::MAX;
+
+    let h_edges = (1..rows).flat_map(|r| (0..cols).map(move |c| Edge::Horizontal { r, c }));
+    let v_edges = (0..rows).flat_map(|r| (1..cols).map(move |c| Edge::Vertical { r, c }));
+
+    for candidate in h_edges.chain(v_edges) {
+        if candidate == current {
+            continue;
+        }
+        let (x, y) = candidate.midpoint();
+        let vx = x - x0;
+        let vy = y - y0;
+        let fwd = vx * dx + vy * dy;
+        if fwd <= 0.05 {
+            continue;
+        }
+        let lat = (-vx * dy + vy * dx).abs();
+        if lat > fwd * 1.6 {
+            continue;
+        }
+        let dist = (vx * vx + vy * vy).sqrt();
+        let same_orient = matches!(candidate, Edge::Horizontal { .. }) == cur_is_h;
+        let score = if is_parallel {
+            dist + lat + if same_orient { 0.0 } else { 2.0 }
+        } else {
+            dist + lat * 0.5 + if same_orient { 1.0 } else { 0.0 }
+        };
+        if score < best_score {
+            best_score = score;
+            best_edge = Some(candidate);
+        }
+    }
+
+    best_edge
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_navigate_edge_cardinal_directions() {
+        let rows = 4;
+        let cols = 4;
+
+        // Horizontal edge at (1, 1)
+        let h11 = Edge::Horizontal { r: 1, c: 1 };
+        assert_eq!(
+            navigate_edge(h11, (1, 0), rows, cols),
+            Some(Edge::Horizontal { r: 1, c: 2 })
+        );
+        assert_eq!(
+            navigate_edge(h11, (-1, 0), rows, cols),
+            Some(Edge::Horizontal { r: 1, c: 0 })
+        );
+        assert_eq!(
+            navigate_edge(h11, (0, -1), rows, cols),
+            Some(Edge::Vertical { r: 0, c: 1 })
+        );
+        assert_eq!(
+            navigate_edge(h11, (0, 1), rows, cols),
+            Some(Edge::Vertical { r: 1, c: 1 })
+        );
+
+        // Vertical edge at (1, 1)
+        let v11 = Edge::Vertical { r: 1, c: 1 };
+        assert_eq!(
+            navigate_edge(v11, (0, -1), rows, cols),
+            Some(Edge::Vertical { r: 0, c: 1 })
+        );
+        assert_eq!(
+            navigate_edge(v11, (0, 1), rows, cols),
+            Some(Edge::Vertical { r: 2, c: 1 })
+        );
+        assert_eq!(
+            navigate_edge(v11, (-1, 0), rows, cols),
+            Some(Edge::Horizontal { r: 1, c: 0 })
+        );
+        assert_eq!(
+            navigate_edge(v11, (1, 0), rows, cols),
+            Some(Edge::Horizontal { r: 1, c: 1 })
+        );
+    }
+}

@@ -24,7 +24,7 @@ fn window_conf() -> Conf {
 async fn main() {
     let sound_manager = SoundManager::new().await;
     let mut state = GameState::new();
-    let mut hud = Hud::new().await;
+    let mut hud = Hud::new();
 
     loop {
         let dt = get_frame_time();
@@ -36,7 +36,7 @@ async fn main() {
         }
 
         // 2. Draw HUD & Handle Input
-        let hud_sound = hud.draw_and_handle_input(&mut state);
+        let hud_sound = hud.draw_and_handle_input(&mut state, dt);
         if let Some(snd) = hud_sound {
             sound_manager.play(snd);
         }

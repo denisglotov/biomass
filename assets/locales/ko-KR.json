@@ -36,6 +36,10 @@
     "replay_level": "↺ 다시 플레이",
     "next_level": "▶ 다음 레벨",
     "skip_level": "⏭ 건너뛰기",
-    "start_from_first": "⏮ 처음부터"
+    "start_from_first": "⏮ 처음부터",
+    "pause": "일시 중지",
+    "resume": "▶ 계속",
+    "restart": "↺ 재시작",
+    "exit": "✕ 나가기"
   }
 }
